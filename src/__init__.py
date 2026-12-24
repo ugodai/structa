@@ -76,6 +76,5 @@ from .transport import (Frame, MessageKind, Transport, InMemoryTransport,
 from .sessions import (PeerHello, SessionProof, Session, SessionState, SessionManager,
     SessionError, AuthenticationError, SessionReplay, InvalidSessionTransition,
     create_peer_hello, verify_peer_hello, create_session_proof, verify_session_proof)
-from .spcp import (HandshakeOffer, DerivedKeys, SecureFrame, SecureChannel, SPCPReplayStore,
-    SPCPError, SPCPAuthenticationError, SPCPReplay, SPCPStateError, SPCPRekeyRequired,
-    create_handshake, verify_handshake, derive_keys, key_confirmation)
+from .spcp import (Initiator, Responder, PendingResponse, SecureFrame, SecureChannel, SPCPReplayStore,
+    SPCPError, SPCPAuthenticationError, SPCPReplay, SPCPStateError, SPCPRekeyRequired)

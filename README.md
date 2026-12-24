@@ -1472,3 +1472,21 @@ watermarks. Invalid authenticated sequence order is rejected.
 
 Regression: 175 passed (169 prior tests plus 6 SPCP tests). Atom encoding and
 digest golden vector remain unchanged.
+
+# StructA 02.49.0 — SPCP v2.0 handshake
+
+Breaking change: not wire-compatible with SPCP v1.0. Three messages:
+
+1. `I -> R`: session ID, generation, both peer IDs, initiator ephemeral key.
+2. `R -> I`: responder ephemeral key, Ed25519 signature, key-confirmation MAC.
+3. `I -> R`: initiator Ed25519 signature, key-confirmation MAC.
+
+Each side holds only its own identity private key. `SecureChannel` is produced by
+`Initiator.finish` / `PendingResponse.finish`. Derived keys are not exposed, and the
+channel checks its in-memory counters against the durable store. The responder
+advances its generation only after authenticating message 3. Generations are
+tracked per (peer, local role).
+
+Limits: an unauthenticated message 1 still costs the responder a key agreement and
+a signature (no rate limiting or cookies). Peer IDs travel in clear text. No
+automated rekey or network transport. This design has had no external review.

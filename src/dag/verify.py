@@ -1,4 +1,4 @@
-"""Full integrity audit for a DLP content-addressed DAG store."""
+"""Full integrity audit for a StructA content-addressed DAG store."""
 from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path

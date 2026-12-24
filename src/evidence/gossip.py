@@ -12,8 +12,8 @@ from ..dag.encoding import raw, u
 from ..anchoring.anchor_store import _digest
 from ..anchoring.witness_receipts import WitnessReceipt, WitnessPublication, verify_witness_publication
 
-ANNOUNCEMENT_DOMAIN = b"DLP-WITNESS-ANCHOR-ANNOUNCEMENT-v1\0"
-EVIDENCE_DOMAIN = b"DLP-WITNESS-EVIDENCE-BUNDLE-v1\0"
+ANNOUNCEMENT_DOMAIN = b"STRUCTA-WITNESS-ANCHOR-ANNOUNCEMENT-v1\0"
+EVIDENCE_DOMAIN = b"STRUCTA-WITNESS-EVIDENCE-BUNDLE-v1\0"
 
 @dataclass(frozen=True, slots=True)
 class AnchorAnnouncement:

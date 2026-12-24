@@ -4,10 +4,10 @@ import hashlib
 from ..dag.encoding import CanonicalEncodingError, enc, raw, u
 from .rewrite_witness import RewriteWitness
 
-MAGIC = b"DLP-REWRITE-WITNESS\0"
+MAGIC = b"STRUCTA-REWRITE-WITNESS\0"
 VERSION = 1
-WITNESS_DOMAIN = b"DLP-REWRITE-WITNESS-HASH-v1\0"
-TRANSITION_DOMAIN = b"DLP-WITNESSED-TRANSITION-v1\0"
+WITNESS_DOMAIN = b"STRUCTA-REWRITE-WITNESS-HASH-v1\0"
+TRANSITION_DOMAIN = b"STRUCTA-WITNESSED-TRANSITION-v1\0"
 
 def _blob(value: bytes) -> bytes:
     return u(len(value), 32) + value

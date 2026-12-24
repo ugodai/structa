@@ -100,4 +100,4 @@ def quotient_commitment(classes: Mapping[Hashable, Hashable], query_fields: Iter
         'query_preserved': provenance_audit.query_preserved,
         'causal_relation_preserved': provenance_audit.causal_relation_preserved,
     }
-    return hashlib.sha256(b'DLP-QUOTIENT-AUDIT-v1\0'+enc(payload)).hexdigest()
+    return hashlib.sha256(b'STRUCTA-QUOTIENT-AUDIT-v1\0'+enc(payload)).hexdigest()

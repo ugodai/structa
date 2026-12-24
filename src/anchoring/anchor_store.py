@@ -8,7 +8,7 @@ from typing import Protocol
 from dataclasses import dataclass
 from ..dag.encoding import raw, u
 
-ANCHOR_DOMAIN=b"DLP-GRAPH-ANCHOR-RECORD-v1\0"
+ANCHOR_DOMAIN=b"STRUCTA-GRAPH-ANCHOR-RECORD-v1\0"
 ZERO_HASH="00"*32
 
 @dataclass(frozen=True, slots=True)

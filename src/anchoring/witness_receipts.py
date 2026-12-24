@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from ..dag.encoding import u
 
 # DLP-02.39: independent witness receipts and cross-witness consistency checks.
-WITNESS_RECEIPT_DOMAIN = b"DLP-INDEPENDENT-WITNESS-RECEIPT-v1\0"
+WITNESS_RECEIPT_DOMAIN = b"STRUCTA-INDEPENDENT-WITNESS-RECEIPT-v1\0"
 
 @dataclass(frozen=True, slots=True)
 class WitnessReceipt:

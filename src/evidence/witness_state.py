@@ -11,7 +11,7 @@ from ..dag.encoding import raw, u
 from ..anchoring.anchor_store import _digest
 from ..anchoring.witness_receipts import WitnessReceipt
 
-EVENT_DOMAIN=b'DLP-WITNESS-STATE-EVENT-v1\0'
+EVENT_DOMAIN=b'STRUCTA-WITNESS-STATE-EVENT-v1\0'
 
 class WitnessStateError(Exception): pass
 class WitnessStateCorrupt(WitnessStateError): pass

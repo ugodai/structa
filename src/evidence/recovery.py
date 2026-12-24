@@ -8,7 +8,7 @@ from ..dag.encoding import raw, u
 from ..anchoring.anchor_store import _digest
 from .witness_state import WitnessStateStore, ReplayConflict
 
-SNAPSHOT_DOMAIN=b'DLP-WITNESS-RECOVERY-SNAPSHOT-v1\0'
+SNAPSHOT_DOMAIN=b'STRUCTA-WITNESS-RECOVERY-SNAPSHOT-v1\0'
 
 @dataclass(frozen=True, slots=True)
 class TrustedRecoveryCheckpoint:

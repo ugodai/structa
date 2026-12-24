@@ -8,7 +8,7 @@ from ..dag.encoding import raw, u
 # Independently retained checkpoints make rollback detection possible even when
 # the local SQLite database is rewritten. The checkpoint must be stored outside
 # the trust domain of the AnchorStore being checked.
-CHECKPOINT_DOMAIN = b"DLP-GRAPH-ANCHOR-CHECKPOINT-v1\0"
+CHECKPOINT_DOMAIN = b"STRUCTA-GRAPH-ANCHOR-CHECKPOINT-v1\0"
 
 @dataclass(frozen=True, slots=True)
 class AnchorCheckpoint:
@@ -47,16 +47,16 @@ def encode_anchor_checkpoint(checkpoint: AnchorCheckpoint) -> bytes:
     if not verify_anchor_checkpoint(checkpoint):
         raise ValueError("invalid anchor checkpoint")
     gid = raw(checkpoint.graph_id)
-    return (b"DLPAC\x01" + u(len(gid), 32) + gid + u(checkpoint.sequence, 64) +
+    return (b"STRUCTAAC\x01" + u(len(gid), 32) + gid + u(checkpoint.sequence, 64) +
         _digest(checkpoint.record_hash) + _digest(checkpoint.graph_root) +
         _digest(checkpoint.snapshot_hash) + _digest(checkpoint.checkpoint_hash))
 
 
 def decode_anchor_checkpoint(data: bytes) -> AnchorCheckpoint:
     # Strict, length-delimited decoder; reject truncation and trailing bytes.
-    if not isinstance(data, bytes) or not data.startswith(b"DLPAC\x01"):
+    if not isinstance(data, bytes) or not data.startswith(b"STRUCTAAC\x01"):
         raise ValueError("invalid checkpoint header")
-    pos = 6
+    pos = len(b"STRUCTAAC\x01")
     def take(n):
         nonlocal pos
         if n < 0 or pos + n > len(data): raise ValueError("truncated checkpoint")
@@ -139,7 +139,7 @@ def compare_anchor_histories(left: tuple[AnchorRecord, ...],
 
 # Authenticated checkpoints use Ed25519. Public keys are identified by their
 # SHA-256 fingerprint; trust is supplied out-of-band by the caller.
-SIGNED_CHECKPOINT_DOMAIN = b"DLP-SIGNED-ANCHOR-CHECKPOINT-v1\0"
+SIGNED_CHECKPOINT_DOMAIN = b"STRUCTA-SIGNED-ANCHOR-CHECKPOINT-v1\0"
 
 @dataclass(frozen=True, slots=True)
 class SignedAnchorCheckpoint:
@@ -214,14 +214,14 @@ def encode_signed_anchor_checkpoint(signed: SignedAnchorCheckpoint) -> bytes:
     if hashlib.sha256(signed.public_key).hexdigest()!=signed.key_id:
         raise ValueError("key id does not match public key")
     checkpoint_bytes=encode_anchor_checkpoint(signed.checkpoint)
-    return (b"DLPSAC\x01" + u(len(checkpoint_bytes),32) + checkpoint_bytes +
+    return (b"STRUCTASAC\x01" + u(len(checkpoint_bytes),32) + checkpoint_bytes +
         bytes.fromhex(signed.key_id) + signed.public_key + signed.signature)
 
 
 def decode_signed_anchor_checkpoint(data: bytes) -> SignedAnchorCheckpoint:
-    if not isinstance(data,bytes) or not data.startswith(b"DLPSAC\x01"):
+    if not isinstance(data,bytes) or not data.startswith(b"STRUCTASAC\x01"):
         raise ValueError("invalid signed checkpoint header")
-    pos=7
+    pos=len(b"STRUCTASAC\x01")
     def take(n):
         nonlocal pos
         if n<0 or pos+n>len(data): raise ValueError("truncated signed checkpoint")

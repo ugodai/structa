@@ -73,7 +73,7 @@ class DagStore:
             for d in ready:
                 self._index[d]=pending.pop(d);available.add(d)
     def put(self,node):
-        if not isinstance(node,(Atom,Genesis,Operation)):raise TypeError('expected DLP node')
+        if not isinstance(node,(Atom,Genesis,Operation)):raise TypeError('expected StructA node')
         d=node.digest;b=node.encoded;ps=tuple(node.parents) if isinstance(node,Operation) else ()
         if digest(b)!=d or parents_from(b)!=ps:raise StoreError('node bytes/digest/parents mismatch')
         if d in self._index:
@@ -82,7 +82,7 @@ class DagStore:
         missing=[p.hex() for p in ps if p not in self._index]
         if missing:raise MissingParentError('store parents first: '+', '.join(missing))
         target=self._path(d);target.parent.mkdir(parents=True,exist_ok=True)
-        fd,tmp=tempfile.mkstemp(dir=target.parent,prefix='.dlp-')
+        fd,tmp=tempfile.mkstemp(dir=target.parent,prefix='.structa-')
         try:
             with os.fdopen(fd,'wb') as f:f.write(record(d,ps,b));f.flush();os.fsync(f.fileno())
             try:os.link(tmp,target)

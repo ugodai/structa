@@ -9,9 +9,9 @@ from __future__ import annotations
 import hashlib
 from .encoding import enc, u, raw, CanonicalEncodingError
 
-MAGIC=b'DLP-MGQ-STATE\0'
+MAGIC=b'STRUCTA-MGQ-STATE\0'
 VERSION=1
-DOMAIN=b'DLP-MGQ-COMMITMENT-v2\0'
+DOMAIN=b'STRUCTA-MGQ-COMMITMENT-v2\0'
 
 def _blob(data: bytes) -> bytes:
     return u(len(data), 64)+data

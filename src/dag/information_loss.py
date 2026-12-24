@@ -11,7 +11,7 @@ from .provenance import ProvenanceRecord, RECORD_DOMAIN
 
 @dataclass(frozen=True, slots=True)
 class History:
-    """One explanatory history attached to an otherwise fixed DLP node."""
+    """One explanatory history attached to an otherwise fixed StructA node."""
     event_id: str
     node_digest: str
     event_kind: str

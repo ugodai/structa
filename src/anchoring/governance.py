@@ -9,8 +9,8 @@ from ..dag.encoding import u
 
 # DLP-02.36: canonical, immutable governance-policy commitments. Policy-bound
 # signatures authenticate both the checkpoint and the exact policy commitment.
-GOVERNANCE_POLICY_DOMAIN = b"DLP-GOVERNANCE-POLICY-v1\0"
-GOVERNED_SIGNATURE_DOMAIN = b"DLP-GOVERNED-ANCHOR-CHECKPOINT-v1\0"
+GOVERNANCE_POLICY_DOMAIN = b"STRUCTA-GOVERNANCE-POLICY-v1\0"
+GOVERNED_SIGNATURE_DOMAIN = b"STRUCTA-GOVERNED-ANCHOR-CHECKPOINT-v1\0"
 
 @dataclass(frozen=True, slots=True)
 class GovernancePolicy:
@@ -146,7 +146,7 @@ def verify_governed_checkpoint(signed: GovernedThresholdCheckpoint, policy: Gove
     return GovernanceVerification(not errors, expected_commitment, tuple(sorted(valid)), policy.threshold, tuple(errors))
 
 # DLP-02.37: append-only governance policy evolution with authenticated transitions.
-POLICY_TRANSITION_DOMAIN = b"DLP-GOVERNANCE-POLICY-TRANSITION-v1\0"
+POLICY_TRANSITION_DOMAIN = b"STRUCTA-GOVERNANCE-POLICY-TRANSITION-v1\0"
 
 @dataclass(frozen=True, slots=True)
 class PolicyTransition:
@@ -300,8 +300,8 @@ def compare_governance_histories(left: GovernanceHistory, right: GovernanceHisto
                           len(left_ids), len(right_ids), same, False)
 
 # DLP-02.38: genesis trust and independently retained governance-history anchors.
-GOVERNANCE_GENESIS_DOMAIN = b"DLP-GOVERNANCE-GENESIS-TRUST-v1\0"
-GOVERNANCE_HISTORY_ANCHOR_DOMAIN = b"DLP-GOVERNANCE-HISTORY-ANCHOR-v1\0"
+GOVERNANCE_GENESIS_DOMAIN = b"STRUCTA-GOVERNANCE-GENESIS-TRUST-v1\0"
+GOVERNANCE_HISTORY_ANCHOR_DOMAIN = b"STRUCTA-GOVERNANCE-HISTORY-ANCHOR-v1\0"
 
 @dataclass(frozen=True, slots=True)
 class GovernanceGenesisTrust:

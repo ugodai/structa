@@ -8,7 +8,7 @@ from ..dag.encoding import u
 
 # Ed25519 checkpoint primitive. Registry state is caller-managed and must itself
 # be distributed/retained according to an explicit trust policy.
-KEY_EVENT_DOMAIN = b"DLP-ANCHOR-KEY-EVENT-v1\0"
+KEY_EVENT_DOMAIN = b"STRUCTA-ANCHOR-KEY-EVENT-v1\0"
 
 @dataclass(frozen=True, slots=True)
 class KeyRecord:

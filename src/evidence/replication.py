@@ -13,7 +13,7 @@ from ..anchoring.anchor_store import _digest
 from .witness_state import WitnessStateStore, ReplayConflict, _receipt_fingerprint
 from .recovery import snapshot_commitment, _canonical_bytes
 
-DELTA_DOMAIN=b'DLP-WITNESS-DELTA-v1\0'
+DELTA_DOMAIN=b'STRUCTA-WITNESS-DELTA-v1\0'
 
 @dataclass(frozen=True, slots=True)
 class SignedEvidenceDelta:

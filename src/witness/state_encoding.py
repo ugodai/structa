@@ -3,9 +3,9 @@ from __future__ import annotations
 import hashlib
 from ..dag.encoding import enc, raw, u
 
-STATE_MAGIC = b"DLP-PARTITION-STATE\0"
+STATE_MAGIC = b"STRUCTA-PARTITION-STATE\0"
 STATE_VERSION = 1
-STATE_DOMAIN = b"DLP-PARTITION-STATE-HASH-v1\0"
+STATE_DOMAIN = b"STRUCTA-PARTITION-STATE-HASH-v1\0"
 
 def _blob(value: bytes) -> bytes:
     return u(len(value), 32) + value

@@ -1,6 +1,6 @@
 """External structured provenance archive and bounded completeness audit.
 
-The DLP node DAG commits to node bytes and parent references. This module stores
+The StructA node DAG commits to node bytes and parent references. This module stores
 additional explanatory provenance externally; it deliberately does not claim
 that a local archive can prove that no real-world event was omitted.
 """
@@ -12,8 +12,8 @@ from .encoding import enc
 from .nodes import digest
 from .storage import CorruptStoreError
 
-RECORD_DOMAIN=b'DLP-PROVENANCE-RECORD-v1\0'
-MANIFEST_DOMAIN=b'DLP-PROVENANCE-MANIFEST-v1\0'
+RECORD_DOMAIN=b'STRUCTA-PROVENANCE-RECORD-v1\0'
+MANIFEST_DOMAIN=b'STRUCTA-PROVENANCE-MANIFEST-v1\0'
 
 
 def _hex32(value, field):

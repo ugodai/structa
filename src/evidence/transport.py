@@ -1,4 +1,4 @@
-"""Transport-neutral framing primitives for the DLP witness network.
+"""Transport-neutral framing primitives for the StructA witness network.
 
 This module defines an application-level frame contract and a bounded in-memory
 adapter for deterministic tests. It deliberately provides no socket, peer
@@ -10,9 +10,9 @@ from enum import IntEnum
 from typing import Protocol, runtime_checkable
 from collections import deque
 
-MAGIC = b'DLPN'
+MAGIC = b'STRUCTAN'
 PROTOCOL_VERSION = 1
-HEADER_SIZE = 12
+HEADER_SIZE = len(MAGIC) + 8
 DEFAULT_MAX_FRAME_SIZE = 1 << 20
 
 class MessageKind(IntEnum):
@@ -40,17 +40,17 @@ class Frame:
 
 def encode_frame(frame: Frame, max_frame_size: int = DEFAULT_MAX_FRAME_SIZE) -> bytes:
     if len(frame.payload) > max_frame_size: raise FrameError('frame exceeds configured maximum')
-    # Fixed header: magic[4], version[1], kind[1], reserved[2], payload length[4].
+    # Fixed header: magic[8], version[1], kind[1], reserved[2], payload length[4].
     return MAGIC + bytes((frame.version, int(frame.kind))) + b'\0\0' + len(frame.payload).to_bytes(4, 'big') + frame.payload
 
 
 def decode_frame(data: bytes, max_frame_size: int = DEFAULT_MAX_FRAME_SIZE) -> Frame:
     if not isinstance(data, bytes) or len(data) < HEADER_SIZE: raise FrameError('truncated frame header')
-    if data[:4] != MAGIC: raise FrameError('invalid frame magic')
-    version, kind = data[4], data[5]
+    if data[:len(MAGIC)] != MAGIC: raise FrameError('invalid frame magic')
+    version, kind, reserved = data[len(MAGIC)], data[len(MAGIC)+1], data[len(MAGIC)+2:len(MAGIC)+4]
     if version != PROTOCOL_VERSION: raise FrameError('unsupported protocol version')
-    if data[6:8] != b'\0\0': raise FrameError('reserved header bits must be zero')
-    size = int.from_bytes(data[8:12], 'big')
+    if reserved != b'\0\0': raise FrameError('reserved header bits must be zero')
+    size = int.from_bytes(data[len(MAGIC)+4:HEADER_SIZE], 'big')
     if size > max_frame_size: raise FrameError('frame exceeds configured maximum')
     if len(data) != HEADER_SIZE + size: raise FrameError('frame length mismatch')
     try: message_kind = MessageKind(kind)

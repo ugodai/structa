@@ -65,7 +65,7 @@ def minimal_sufficient_fields(records: Iterable[Mapping[str, Any]], query_fields
     class_count = len(set(full))
     manifest = enc({"query_fields": list(q), "sufficient_fields": list(chosen),
                     "corpus_signatures": sorted(set(full))})
-    commitment = hashlib.sha256(b"DLP-SUFFICIENCY-v1\0" + manifest).hexdigest()
+    commitment = hashlib.sha256(b"STRUCTA-SUFFICIENCY-v1\0" + manifest).hexdigest()
     return SufficiencyReport(q, chosen, class_count, (class_count - 1).bit_length(),
                              len(rows), True, commitment)
 

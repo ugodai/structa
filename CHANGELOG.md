@@ -1514,3 +1514,11 @@ Breaking: modules moved into `structa.dag`, `structa.quotient`, `structa.witness
 `structa.anchoring` and `structa.evidence`. `anchor_store` was split into
 `anchor_store`, `checkpoints`, `keys`, `governance` and `witness_receipts`.
 Names exported by `structa` itself and all byte formats are unchanged.
+
+## Unreleased — all domain tags renamed
+
+Breaking: every remaining `DLP` domain tag and magic value is now `STRUCTA`,
+including transport frames (header grows from 12 to 16 bytes) and checkpoint
+encodings. Digests, signatures and stored or exported data from earlier versions
+are not compatible. There is no migration tool. Golden vectors were regenerated;
+the values quoted in earlier entries are historical.

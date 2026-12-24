@@ -4,7 +4,9 @@
 
 Experimental Python reference implementation of verifiable provenance: a content-addressed DAG, quotient (equivalence) analysis on finite models, signed evidence, and a secure peer channel.
 
-> **Status:** research prototype. It has had no external security review. Do not use it to protect real data.
+> **Status:** research prototype. It has had no external security review. Do not use it to protect real data.        
+> Please check our parent project:
+> [GitHub.com/ugodai/quotient-gate](https://github.com/ugodai/quotient-gate)
 
 ## Features
 

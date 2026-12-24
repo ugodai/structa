@@ -1522,3 +1522,9 @@ including transport frames (header grows from 12 to 16 bytes) and checkpoint
 encodings. Digests, signatures and stored or exported data from earlier versions
 are not compatible. There is no migration tool. Golden vectors were regenerated;
 the values quoted in earlier entries are historical.
+
+## Unreleased — gossip over SPCP
+
+Adds `SecureLink` (SPCP over a message transport), transport kinds `HELLO`,
+`REPLY`, `FINAL` and `SECURE`, and a strict `GossipBatch` codec. Only the
+in-memory transport exists; there is no socket adapter, rekey or DoS protection.

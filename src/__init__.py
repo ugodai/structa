@@ -42,3 +42,6 @@ from .evidence.replication import SignedEvidenceDelta, DeltaVerification, MultiS
 from .evidence.transport import Frame, MessageKind, Transport, InMemoryTransport, TransportError, TransportClosed, FrameError, BackpressureExceeded, encode_frame, decode_frame
 from .evidence.sessions import PeerHello, SessionProof, Session, SessionState, SessionManager, SessionError, AuthenticationError, SessionReplay, InvalidSessionTransition, create_peer_hello, verify_peer_hello, create_session_proof, verify_session_proof
 from .evidence.spcp import Initiator, Responder, PendingResponse, SecureFrame, SecureChannel, SPCPReplayStore, SPCPError, SPCPAuthenticationError, SPCPReplay, SPCPStateError, SPCPRekeyRequired
+
+from .evidence.gossip_codec import encode_gossip_batch, decode_gossip_batch
+from .evidence.link import SecureLink, LinkInitiator, LinkResponder

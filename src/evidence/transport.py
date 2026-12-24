@@ -20,6 +20,10 @@ class MessageKind(IntEnum):
     SNAPSHOT = 2
     DELTA = 3
     ACK = 4
+    HELLO = 5
+    REPLY = 6
+    FINAL = 7
+    SECURE = 8
 
 class TransportError(Exception): pass
 class TransportClosed(TransportError): pass

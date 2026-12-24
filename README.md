@@ -14,6 +14,7 @@ Experimental Python reference implementation of verifiable provenance: a content
 - **Anchoring and governance.** Signed checkpoints, key lifecycle, threshold authorization and policy history.
 - **Witness network.** Gossip reconciliation, persistent state, recovery and replication.
 - **SPCP v2.0.** Three-message authenticated handshake (X25519, Ed25519, HKDF-SHA256) with ChaCha20-Poly1305 frames.
+- **Secure link.** Gossip batches over SPCP on a message transport (in-memory adapter only).
 
 ## Installation
 

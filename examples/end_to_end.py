@@ -4,7 +4,7 @@ Alice produces evidence and Bob verifies it. Both run in one process over the
 in-memory transport. GAP comments mark places where the layers are not yet joined.
 """
 from __future__ import annotations
-import struct, tempfile
+import tempfile
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -12,8 +12,6 @@ from structa import *
 from structa.anchoring import checkpoints as cp
 from structa.anchoring.governance import (GovernancePolicy, GovernanceHistory,
     create_governance_genesis_trust, create_governance_history_anchor)
-from structa.anchoring.graph_receipts import (verify_graph_receipts,
-    encode_graph_receipt, decode_graph_receipt)
 from structa.anchoring.keys import KeyRegistry, register_anchor_key
 from structa.anchoring.witness_receipts import create_witness_receipt
 from structa.evidence.gossip import GossipBatch, create_anchor_announcement, reconcile_gossip
@@ -21,8 +19,6 @@ from structa.evidence.recovery import (TrustedRecoveryCheckpoint,
     create_signed_recovery_snapshot, verify_and_restore_snapshot)
 from structa.evidence.witness_state import WitnessStateStore
 from structa.quotient.minimal_quotient import audit_minimal_quotient
-from structa.witness.graph_integrity import (encode_graph_snapshot, decode_graph_snapshot,
-    encode_integrity_manifest, decode_integrity_manifest, verify_graph_snapshot)
 from structa.witness.rewrite_witness import create_witness
 from structa.witness.structural_invariants import TransformationSystem
 from structa.witness.witness_backed_graph import WitnessBackedTransitionGraph
@@ -33,17 +29,6 @@ def public(key):
 def require(condition, message):
     if not condition: raise RuntimeError(message)
 
-def pack(*parts):
-    return b''.join(struct.pack('!I', len(p)) + p for p in parts)
-
-def unpack(data, count):
-    parts, pos = [], 0
-    for _ in range(count):
-        (size,) = struct.unpack_from('!I', data, pos); pos += 4
-        parts.append(data[pos:pos + size]); pos += size
-    require(pos == len(data), 'bad envelope')
-    return parts
-
 def build_graph(dag_dir):
     store = DagStore(dag_dir)
     store.put(Genesis.create(parameters={'run': 'example'}))
@@ -51,7 +36,7 @@ def build_graph(dag_dir):
     for node in nodes: store.put(node)
     require(verify_store(dag_dir).ok, 'DAG verification failed')
 
-    # GAP: node digests used as element labels are the only DAG-to-graph link.
+    # Graph labels are node digests, which the evidence bundle checks.
     ids = tuple(n.digest.hex() for n in nodes)
     report = audit_minimal_quotient(ids,
         {'view': {ids[0]: 'a', ids[1]: 'a', ids[2]: 'b'}}, {},
@@ -68,7 +53,7 @@ def build_graph(dag_dir):
     result = graph.add_transition(source, target, 1, 'merge', 'example',
                                   create_witness(before, after, system, 'same view'))
     require(result.accepted and graph.audit().valid, 'witnessed transition rejected')
-    return graph.export_snapshot(), graph.integrity_manifest()
+    return store, graph.export_snapshot(), graph.integrity_manifest()
 
 def witness_evidence(witnesses):
     governor = Ed25519PrivateKey.generate()
@@ -87,7 +72,7 @@ def run(work: Path) -> dict:
     witness_keys = {w: public(k) for w, k in witnesses.items()}
 
     # Alice: build, anchor and sign
-    snapshot, manifest = build_graph(work / 'dag')
+    store, snapshot, manifest = build_graph(work / 'dag')
     anchors = SQLiteAnchorStore(work / 'anchors.db')
     record = anchors.append('example-graph', manifest)
     signed = cp.sign_anchor_checkpoint(cp.create_anchor_checkpoint(record), anchor_key)
@@ -105,26 +90,16 @@ def run(work: Path) -> dict:
     initiator = LinkInitiator(ta, Initiator('alice', 'bob', alice_key, public(bob_key), stores[0]))
     responder = LinkResponder(tb, Responder('bob', bob_key, {'alice': public(alice_key)}, stores[1]))
     initiator.start(); responder.accept(); alice = initiator.finish(); bob = responder.finish()
-    # GAP: there is no standard envelope for snapshot + manifest + checkpoint + receipts.
-    alice.send(MessageKind.SNAPSHOT, pack(encode_graph_snapshot(snapshot),
-        encode_integrity_manifest(manifest), cp.encode_signed_anchor_checkpoint(signed),
-        pack(*map(encode_graph_receipt, graph_receipts))))
+    alice.send(MessageKind.SNAPSHOT,
+        build_evidence_bundle(store, snapshot, manifest, signed, tuple(graph_receipts)))
     alice.send(MessageKind.GOSSIP, encode_gossip_batch(batch))
 
     # Bob: verify with keys he already trusts
     kind, payload = bob.receive()
     require(kind is MessageKind.SNAPSHOT, 'expected snapshot')
-    raw_snapshot, raw_manifest, raw_checkpoint, raw_receipts = unpack(payload, 4)
-    got_manifest = decode_integrity_manifest(raw_manifest)
-    require(verify_graph_snapshot(decode_graph_snapshot(raw_snapshot), got_manifest).valid, 'bad snapshot')
-    got = cp.decode_signed_anchor_checkpoint(raw_checkpoint)
-    require(cp.verify_signed_anchor_checkpoint(got, cp.AnchorTrustStore.from_public_keys([public(anchor_key)])),
-            'untrusted checkpoint')
-    require((got.checkpoint.graph_root, got.checkpoint.snapshot_hash) ==
-            (got_manifest.graph_root, got_manifest.snapshot_hash), 'checkpoint is for another graph')
-    attested = verify_graph_receipts(got.checkpoint,
-        tuple(map(decode_graph_receipt, unpack(raw_receipts, len(witness_keys)))), witness_keys, minimum_witnesses=2)
-    require(attested.valid, f'graph root not witnessed: {attested.errors}')
+    checked = verify_evidence_bundle(payload, cp.AnchorTrustStore.from_public_keys([public(anchor_key)]),
+        witness_keys, minimum_witnesses=2)
+    require(checked.valid, f'bad bundle: {checked.errors}')
 
     kind, payload = bob.receive()
     require(kind is MessageKind.GOSSIP, 'expected gossip')
@@ -145,7 +120,7 @@ def run(work: Path) -> dict:
 
     for closable in (alice, bob, *stores, state, restored):
         if hasattr(closable, 'close'): closable.close()
-    return {'graph_root': manifest.graph_root, 'receipts': len(gossip.receipts), 'restored': True}
+    return {'graph_root': checked.checkpoint.graph_root, 'receipts': len(gossip.receipts), 'restored': True}
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:

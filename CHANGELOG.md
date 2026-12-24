@@ -1543,3 +1543,9 @@ conflicting receipts reach the same verifier.
 Adds `GraphWitness`, which persists the last witnessed record per graph and
 refuses forks, rollbacks and histories that do not extend it. It trusts the
 first history it sees, and a deleted or rolled-back database makes it forget.
+
+## Unreleased — evidence bundle
+
+Adds `build_evidence_bundle` and `verify_evidence_bundle`. Graph labels must be
+bundled node digests. The quotient admissibility audit is not repeated, and a
+bundle must fit in one link message (under 1 MiB).

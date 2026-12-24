@@ -1556,3 +1556,10 @@ Breaking: evidence bundle format v2. A bundle may carry a `QuotientClaim`; a
 receiver passing a `QuotientPolicy` replays the audit with its own observations
 and causal edges from the DAG. Operation tables are still the sender's: omitting
 one cannot be detected. Replay is limited to 48 elements and 4 tables.
+
+## Unreleased — receiver-required operations
+
+`QuotientPolicy.operations` names binary DAG operations a merge must respect.
+Their tables are read from the bundled Operation nodes, replacing any sender
+table of the same name. This closes table omission for those codes; operation
+nodes left out of the graph entirely still cannot be detected.

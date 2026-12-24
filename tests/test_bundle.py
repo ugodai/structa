@@ -93,3 +93,51 @@ def test_causality_comes_from_the_dag():
     a, b, x, c = (bytes((i,)) * 32 for i in range(4))
     parents = {a: (), b: (a,), x: (b,), c: (x,)}
     assert _causal_edges({a, b, c}, parents) == {(a.hex(), b.hex()), (b.hex(), c.hex())}
+
+def operation_bundle(tmp_path, blocks, extra=()):
+    """a, b, add(a,b), add(b,a); the graph merges the digests named in blocks."""
+    store = DagStore(tmp_path / 'ops')
+    a, b = Atom.create('n', 1), Atom.create('n', 2)
+    r1, r2 = (Operation.create('add', 1, (x.digest, y.digest)) for x, y in ((a, b), (b, a)))
+    nodes = {'a': a, 'b': b, 'r1': r1, 'r2': r2}
+    for n in nodes.values(): store.put(n)
+    merged = [[nodes[k].digest for k in block] for block in blocks]
+    claim = QuotientClaim((('view', tuple(map(tuple, merged))),))
+    before = tuple(sorted((n.digest.hex(),) for n in nodes.values()))
+    in_block = {d for block in merged for d in block}
+    after = tuple(sorted([tuple(sorted(d.hex() for d in block)) for block in merged] +
+                         [(n.digest.hex(),) for n in nodes.values() if n.digest not in in_block]))
+    system = E['TransformationSystem'].merge_only()
+    graph = E['WitnessBackedTransitionGraph'](system)
+    s, t = graph.add_vertex(before), graph.add_vertex(after)
+    witness = E['create_witness'](before, after, system, quotient_rationale(claim))
+    assert graph.add_transition(s, t, 1, 'merge', 'x', witness).accepted
+    anchor, wkey = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+    manifest = graph.integrity_manifest()
+    record = SQLiteAnchorStore(tmp_path / 'ops.db').append('g', manifest)
+    signed = E['cp'].sign_anchor_checkpoint(E['cp'].create_anchor_checkpoint(record), anchor)
+    trust = E['cp'].AnchorTrustStore.from_public_keys([E['public'](anchor)])
+    receipt = create_graph_receipt(signed, trust, 'w1', wkey)
+    data = build_evidence_bundle(store, graph.export_snapshot(), manifest, signed, (receipt,), claim)
+    return data, trust, {'w1': E['public'](wkey)}
+
+E = EXAMPLE
+kind = lambda node: {'kind': node[0]}
+
+def test_receiver_operations_reject_what_sender_omits(tmp_path):
+    data, trust, keys = operation_bundle(tmp_path, [('a', 'b')])
+    assert verify_evidence_bundle(data, trust, keys, 1, QuotientPolicy(kind, ('kind',))).valid
+    strict = QuotientPolicy(kind, ('kind',), ('add',))
+    result = verify_evidence_bundle(data, trust, keys, 1, strict)
+    assert result.errors == ('quotient is not admissible under receiver policy',)
+
+def test_receiver_operations_accept_compatible_merge(tmp_path):
+    data, trust, keys = operation_bundle(tmp_path, [('r1', 'r2')])
+    assert verify_evidence_bundle(data, trust, keys, 1, QuotientPolicy(kind, ('kind',), ('add',))).quotient_checked
+
+def test_operation_node_outside_graph_is_rejected():
+    from structa.evidence.quotient_claim import _operation_table
+    a = Atom.create('n', 1); r = Operation.create('add', 1, (a.digest, a.digest))
+    with pytest.raises(ValueError):
+        _operation_table('add', {a.digest}, {r.digest: r.encoded}, {r.digest: r.parents})
+    assert _operation_table('other', set(), {r.digest: r.encoded}, {r.digest: r.parents}) == {}

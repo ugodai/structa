@@ -28,6 +28,8 @@ class QuotientPolicy:
     """What the receiver insists a merge must preserve."""
     observe: Callable[[bytes], Mapping]
     query_fields: tuple[str, ...]
+    # operation codes the merge must respect; tables come from the bundled DAG, not the sender
+    operations: tuple[str, ...] = ()
 
 def _name(s):
     data = s.encode('utf-8')
@@ -92,10 +94,25 @@ def _causal_edges(labels, parents):
             else: pending.extend(parents[d])
     return edges
 
+def _operation_table(code, labels, nodes, parents):
+    """(left, right) -> result, read from DAG Operation nodes with this code."""
+    table = {}
+    for d, encoded in nodes.items():
+        # node layout: kind, schema u16, then for operations the length-prefixed code
+        if encoded[0] != 3 or encoded[7:7 + int.from_bytes(encoded[3:7], 'big')] != code.encode('utf-8'):
+            continue
+        ps = parents[d]
+        if len(ps) != 2 or not {d, *ps} <= labels: raise ValueError(f'{code!r} node is not binary or lies outside the graph')
+        key = (ps[0].hex(), ps[1].hex())
+        if key in table: raise ValueError(f'{code!r} has two results for one input pair')
+        table[key] = d.hex()
+    return table
+
 def check_quotient_claim(claim: QuotientClaim, snapshot, labels: set[bytes], nodes: dict[bytes, bytes],
                          parents: dict[bytes, tuple], policy: QuotientPolicy) -> tuple[str, ...]:
     """Return errors; empty means the graph's merges follow from the claim and policy."""
-    if len(labels) > MAX_CARRIER or len(claim.operation_tables) > MAX_TABLES:
+    names = {name for name, _ in claim.operation_tables} | set(policy.operations)
+    if len(labels) > MAX_CARRIER or len(names) > MAX_TABLES:
         return ('quotient claim too large to replay',)
     carrier = tuple(sorted(d.hex() for d in labels))
     observations = {x: dict(policy.observe(nodes[bytes.fromhex(x)])) for x in carrier}
@@ -110,6 +127,8 @@ def check_quotient_claim(claim: QuotientClaim, snapshot, labels: set[bytes], nod
                 partitions[name][d.hex()] = index
     tables = {name: {(a.hex(), b.hex()): None if r is None else r.hex() for a, b, r in rows}
               for name, rows in claim.operation_tables}
+    for code in policy.operations:
+        tables[code] = _operation_table(code, labels, nodes, parents)
     report = audit_minimal_quotient(carrier, partitions, tables, observations,
                                     policy.query_fields, _causal_edges(labels, parents))
     if not report.feasible: return ('quotient is not admissible under receiver policy',)

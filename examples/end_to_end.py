@@ -12,7 +12,7 @@ from structa import *
 from structa.anchoring import checkpoints as cp
 from structa.anchoring.governance import (GovernancePolicy, GovernanceHistory,
     create_governance_genesis_trust, create_governance_history_anchor)
-from structa.anchoring.graph_receipts import (create_graph_receipt, verify_graph_receipts,
+from structa.anchoring.graph_receipts import (verify_graph_receipts,
     encode_graph_receipt, decode_graph_receipt)
 from structa.anchoring.keys import KeyRegistry, register_anchor_key
 from structa.anchoring.witness_receipts import create_witness_receipt
@@ -88,11 +88,16 @@ def run(work: Path) -> dict:
 
     # Alice: build, anchor and sign
     snapshot, manifest = build_graph(work / 'dag')
-    record = SQLiteAnchorStore(work / 'anchors.db').append('example-graph', manifest)
+    anchors = SQLiteAnchorStore(work / 'anchors.db')
+    record = anchors.append('example-graph', manifest)
     signed = cp.sign_anchor_checkpoint(cp.create_anchor_checkpoint(record), anchor_key)
     batch = witness_evidence(witnesses)
     trusted_anchor = cp.AnchorTrustStore.from_public_keys([public(anchor_key)])
-    graph_receipts = [create_graph_receipt(signed, trusted_anchor, w, k) for w, k in witnesses.items()]
+    graph_receipts = []
+    for w, k in witnesses.items():
+        witness = GraphWitness(work / f'{w}.db', w, k, trusted_anchor)
+        graph_receipts.append(witness.witness(signed, anchors.history('example-graph')))
+        witness.close()
 
     # Secure link
     ta, tb = InMemoryTransport.pair()

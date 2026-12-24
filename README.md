@@ -79,6 +79,7 @@ print(bob_channel.decrypt(frame))     # b'hello'
 | `src/anchoring/` | Anchoring and governance: external root commitments, trust and history. |
 | `src/evidence/` | Evidence transport and recovery: authentication, exchange and replay protection. |
 | `tests/` | Test suite |
+| `examples/end_to_end.py` | DAG to recovery walkthrough, with known gaps marked |
 | `benchmarks_incremental.py` | Incremental reachability benchmark |
 | `CHANGELOG.md` | Milestone notes, design rationale and stated limits |
 

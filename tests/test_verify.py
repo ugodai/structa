@@ -58,4 +58,4 @@ def test_verifier_rejects_non_nfc_and_bad_map_order():
 def test_dlp_02_1_atom_golden_vector_unchanged():
     atom=Atom.create("x","A")
     assert atom.encoded.hex()=="0100010000000178050000000141"
-    assert atom.digest.hex()=="6fa285062426b5219b7ceef00fb857d0fe42b48585c1bfe79a58d2d23932b0d3"
+    assert atom.digest.hex()=="1c949491f081de722fd127fd7b3752d38db96eeecee9685c7d6013f9cbd7cfc5"

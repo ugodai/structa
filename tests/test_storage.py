@@ -26,4 +26,4 @@ def test_tamper_detected(tmp_path):
 def test_golden_compatibility():
  a=Atom.create('x','A')
  assert a.encoded.hex()=='0100010000000178050000000141'
- assert a.digest.hex()=='6fa285062426b5219b7ceef00fb857d0fe42b48585c1bfe79a58d2d23932b0d3'
+ assert a.digest.hex()=='1c949491f081de722fd127fd7b3752d38db96eeecee9685c7d6013f9cbd7cfc5'

@@ -1499,3 +1499,11 @@ automated rekey or network transport. This design has had no external review.
 
 Breaking: the import name `dlp` is now `structa`. Byte-level domain tags and magic
 values keep their `DLP` prefix, so stored data and digests are unchanged.
+
+## Unreleased — node domain and store magic renamed
+
+Breaking: the node digest domain is now `STRUCTA-NODE-v1` and the store record magic
+is `STRUCTADAG1`. All node digests change. Stores written by earlier versions cannot
+be read and there is no migration tool. Other `DLP` domain tags are unchanged.
+
+Atom golden vector SHA-256: `1c949491f081de722fd127fd7b3752d38db96eeecee9685c7d6013f9cbd7cfc5`

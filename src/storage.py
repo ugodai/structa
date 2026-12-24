@@ -2,7 +2,7 @@
 from pathlib import Path
 import os,tempfile,struct
 from .nodes import Node,Atom,Genesis,Operation,digest
-MAGIC=b'DLPDAG1\0'
+MAGIC=b'STRUCTADAG1\0'
 class StoreError(Exception):pass
 class MissingParentError(StoreError):pass
 class CorruptStoreError(StoreError):pass

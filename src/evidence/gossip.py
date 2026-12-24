@@ -64,6 +64,13 @@ class ReconciliationReport:
     divergent_sequences: tuple[int, ...]
     parent_link_conflicts: tuple[int, ...]
     equivocations: tuple[str, ...]
+    accepted_witnesses: tuple[str, ...]
+    errors: tuple[str, ...]
+
+    @property
+    def ok(self) -> bool:
+        return not (self.errors or self.rejected_witnesses or self.divergent_sequences
+                    or self.parent_link_conflicts or self.equivocations)
 
 
 def reconcile_gossip(batch: GossipBatch, trusted_keys: dict[str, bytes], minimum_receipts: int = 1) -> ReconciliationReport:
@@ -86,8 +93,14 @@ def reconcile_gossip(batch: GossipBatch, trusted_keys: dict[str, bytes], minimum
     # Conflicting announcements from the same witness are equivocation even if receipts absent.
     equivocations.update(w for w in by_witness if sum(1 for a in valid if a.witness_id==w)>1 and len({(a.sequence,a.history_commitment,a.anchor_hash) for a in valid if a.witness_id==w})>1)
     divergent=tuple(sorted(seq for seq,values in by_sequence.items() if len(values)>1))
+    accepted=tuple(sorted(set(verification.accepted_witnesses)-rejected-equivocations))
+    errors=list(verification.errors)
+    # announcements can disqualify a witness whose receipt passed on its own
+    if len(accepted)<minimum_receipts and "witness threshold not met" not in errors:
+        errors.append("witness threshold not met")
     return ReconciliationReport(tuple(sorted(valid,key=lambda a:(a.sequence,a.witness_id,a.history_commitment,a.anchor_hash))),
-        tuple(sorted(rejected)),divergent,tuple(sorted(parent_conflicts)),tuple(sorted(equivocations)))
+        tuple(sorted(rejected)),divergent,tuple(sorted(parent_conflicts)),tuple(sorted(equivocations)),
+        accepted,tuple(errors))
 
 @dataclass(frozen=True, slots=True)
 class ConnectivitySnapshot:

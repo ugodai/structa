@@ -12,6 +12,8 @@ from structa import *
 from structa.anchoring import checkpoints as cp
 from structa.anchoring.governance import (GovernancePolicy, GovernanceHistory,
     create_governance_genesis_trust, create_governance_history_anchor)
+from structa.anchoring.graph_receipts import (create_graph_receipt, verify_graph_receipts,
+    encode_graph_receipt, decode_graph_receipt)
 from structa.anchoring.keys import KeyRegistry, register_anchor_key
 from structa.anchoring.witness_receipts import create_witness_receipt
 from structa.evidence.gossip import GossipBatch, create_anchor_announcement, reconcile_gossip
@@ -75,7 +77,7 @@ def witness_evidence(witnesses):
     trust = create_governance_genesis_trust(policy, tuple(public(k) for k in witnesses.values()), 2)
     anchor = create_governance_history_anchor(GovernanceHistory((policy,), ()), registry, trust,
                                               list(witnesses.values()))
-    # GAP: receipts attest governance history, NOT the graph root anchored above.
+    # These receipts attest governance history; graph receipts below attest the root.
     receipts = tuple(create_witness_receipt(anchor, w, k) for w, k in witnesses.items())
     return GossipBatch(tuple(create_anchor_announcement(r, witnesses[r.witness_id]) for r in receipts), receipts)
 
@@ -89,6 +91,8 @@ def run(work: Path) -> dict:
     record = SQLiteAnchorStore(work / 'anchors.db').append('example-graph', manifest)
     signed = cp.sign_anchor_checkpoint(cp.create_anchor_checkpoint(record), anchor_key)
     batch = witness_evidence(witnesses)
+    trusted_anchor = cp.AnchorTrustStore.from_public_keys([public(anchor_key)])
+    graph_receipts = [create_graph_receipt(signed, trusted_anchor, w, k) for w, k in witnesses.items()]
 
     # Secure link
     ta, tb = InMemoryTransport.pair()
@@ -96,15 +100,16 @@ def run(work: Path) -> dict:
     initiator = LinkInitiator(ta, Initiator('alice', 'bob', alice_key, public(bob_key), stores[0]))
     responder = LinkResponder(tb, Responder('bob', bob_key, {'alice': public(alice_key)}, stores[1]))
     initiator.start(); responder.accept(); alice = initiator.finish(); bob = responder.finish()
-    # GAP: there is no standard envelope for snapshot + manifest + checkpoint.
+    # GAP: there is no standard envelope for snapshot + manifest + checkpoint + receipts.
     alice.send(MessageKind.SNAPSHOT, pack(encode_graph_snapshot(snapshot),
-        encode_integrity_manifest(manifest), cp.encode_signed_anchor_checkpoint(signed)))
+        encode_integrity_manifest(manifest), cp.encode_signed_anchor_checkpoint(signed),
+        pack(*map(encode_graph_receipt, graph_receipts))))
     alice.send(MessageKind.GOSSIP, encode_gossip_batch(batch))
 
     # Bob: verify with keys he already trusts
     kind, payload = bob.receive()
     require(kind is MessageKind.SNAPSHOT, 'expected snapshot')
-    raw_snapshot, raw_manifest, raw_checkpoint = unpack(payload, 3)
+    raw_snapshot, raw_manifest, raw_checkpoint, raw_receipts = unpack(payload, 4)
     got_manifest = decode_integrity_manifest(raw_manifest)
     require(verify_graph_snapshot(decode_graph_snapshot(raw_snapshot), got_manifest).valid, 'bad snapshot')
     got = cp.decode_signed_anchor_checkpoint(raw_checkpoint)
@@ -112,16 +117,17 @@ def run(work: Path) -> dict:
             'untrusted checkpoint')
     require((got.checkpoint.graph_root, got.checkpoint.snapshot_hash) ==
             (got_manifest.graph_root, got_manifest.snapshot_hash), 'checkpoint is for another graph')
+    attested = verify_graph_receipts(got.checkpoint,
+        tuple(map(decode_graph_receipt, unpack(raw_receipts, len(witness_keys)))), witness_keys, minimum_witnesses=2)
+    require(attested.valid, f'graph root not witnessed: {attested.errors}')
 
     kind, payload = bob.receive()
     require(kind is MessageKind.GOSSIP, 'expected gossip')
     gossip = decode_gossip_batch(payload)
     report = reconcile_gossip(gossip, witness_keys, minimum_receipts=2)
-    require(not (report.rejected_witnesses or report.equivocations or report.divergent_sequences), 'bad gossip')
+    require(report.ok, f'bad gossip: {report.errors}')
     state = WitnessStateStore(work / 'witness.db')
     # record_receipt does not check signatures: only call it after reconcile_gossip.
-    # GAP: reconcile_gossip does not report an unmet receipt threshold.
-    require(len({r.witness_id for r in gossip.receipts}) >= 2, 'not enough receipts')
     for receipt in gossip.receipts: state.record_receipt(receipt)
 
     # Recovery into an empty store

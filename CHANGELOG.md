@@ -1528,3 +1528,12 @@ the values quoted in earlier entries are historical.
 Adds `SecureLink` (SPCP over a message transport), transport kinds `HELLO`,
 `REPLY`, `FINAL` and `SECURE`, and a strict `GossipBatch` codec. Only the
 in-memory transport exists; there is no socket adapter, rekey or DoS protection.
+
+## Unreleased — graph receipts and gossip threshold fix
+
+Fix: `reconcile_gossip` discarded receipt verification errors, including an unmet
+threshold. The report now has `errors`, `accepted_witnesses` and `ok`.
+
+Adds `GraphReceipt`: a witness signature over an anchored graph root, separate
+from governance receipts. Witnesses keep no state, so a fork is detected only when
+conflicting receipts reach the same verifier.

@@ -94,12 +94,12 @@ def test_causality_comes_from_the_dag():
     parents = {a: (), b: (a,), x: (b,), c: (x,)}
     assert _causal_edges({a, b, c}, parents) == {(a.hex(), b.hex()), (b.hex(), c.hex())}
 
-def operation_bundle(tmp_path, blocks, extra=()):
-    """a, b, add(a,b), add(b,a); the graph merges the digests named in blocks."""
+def operation_bundle(tmp_path, blocks, nodes=None):
+    """Default nodes: a, b, add(a,b), add(b,a); the graph merges the names in blocks."""
     store = DagStore(tmp_path / 'ops')
     a, b = Atom.create('n', 1), Atom.create('n', 2)
     r1, r2 = (Operation.create('add', 1, (x.digest, y.digest)) for x, y in ((a, b), (b, a)))
-    nodes = {'a': a, 'b': b, 'r1': r1, 'r2': r2}
+    nodes = nodes or {'a': a, 'b': b, 'r1': r1, 'r2': r2}
     for n in nodes.values(): store.put(n)
     merged = [[nodes[k].digest for k in block] for block in blocks]
     claim = QuotientClaim((('view', tuple(map(tuple, merged))),))
@@ -141,3 +141,44 @@ def test_operation_node_outside_graph_is_rejected():
     with pytest.raises(ValueError):
         _operation_table('add', {a.digest}, {r.digest: r.encoded}, {r.digest: r.parents})
     assert _operation_table('other', set(), {r.digest: r.encoded}, {r.digest: r.parents}) == {}
+
+def factor_case(contract):
+    """a1, a2 equivalent inputs; each has its own result with the shared k."""
+    from structa.quotient.minimal_quotient import audit_minimal_quotient
+    xs = ('a1', 'a2', 'k', 'r1', 'r2')
+    table = {('a1', 'k'): 'r1', ('a2', 'k'): 'r2'}
+    return audit_minimal_quotient(xs, {'v': {'a1': 0, 'a2': 0}}, {'add': table}, {x: {} for x in xs}, [],
+        [('a1', 'r1'), ('k', 'r1'), ('a2', 'r2'), ('k', 'r2')], contract)
+
+def test_contracts_differ_on_factorised_results():
+    strict, loose = factor_case('strict'), factor_case('existential')
+    assert loose.classes == strict.classes and loose.classes['r1'] == loose.classes['r2']
+    assert not strict.feasible and loose.feasible
+    assert loose.causal_contract is CausalContract.EXISTENTIAL and not loose.direct_causality_preserved
+
+@pytest.mark.parametrize('edges', [[('a', 'b')], [('a', 'x'), ('x', 'b')]])
+def test_existential_rejects_cycles(edges):
+    from structa.quotient.minimal_quotient import audit_minimal_quotient
+    xs = ('a', 'x', 'b')
+    report = audit_minimal_quotient(xs, {'v': {'a': 0, 'b': 0}}, {}, {x: {} for x in xs}, [], edges, 'existential')
+    assert not report.feasible and not report.class_graph_acyclic
+
+def test_result_names_applied_contract(env):
+    data, trust, keys = env
+    assert verify_evidence_bundle(data, trust, keys, 2).causal_contract is None
+    assert verify_evidence_bundle(data, trust, keys, 2, POLICY).causal_contract is CausalContract.STRICT
+    loose = QuotientPolicy(EXAMPLE['observe'], ('type',), causal_contract='existential')
+    assert verify_evidence_bundle(data, trust, keys, 2, loose).causal_contract is CausalContract.EXISTENTIAL
+
+def test_bundle_accepts_factorisation_only_when_chosen(tmp_path):
+    a1, a2, k = (Atom.create('n', i) for i in (1, 2, 3))
+    r1, r2 = (Operation.create('add', 1, (x.digest, k.digest)) for x in (a1, a2))
+    nodes = {'a1': a1, 'a2': a2, 'k': k, 'r1': r1, 'r2': r2}
+    data, trust, keys = operation_bundle(tmp_path, [('a1', 'a2'), ('r1', 'r2')], nodes)
+    strict = QuotientPolicy(kind, ('kind',), ('add',))
+    assert not verify_evidence_bundle(data, trust, keys, 1, strict).valid
+    loose = QuotientPolicy(kind, ('kind',), ('add',), 'existential')
+    assert verify_evidence_bundle(data, trust, keys, 1, loose).valid
+
+def test_unknown_contract_is_refused():
+    with pytest.raises(ValueError): QuotientPolicy(kind, (), causal_contract='loose')

@@ -9,7 +9,7 @@ import hashlib
 from dataclasses import dataclass
 from typing import Callable, Mapping
 from ..dag.encoding import CanonicalEncodingError, u
-from ..quotient.minimal_quotient import audit_minimal_quotient
+from ..quotient.minimal_quotient import CausalContract, audit_minimal_quotient
 
 MAGIC = b'STRUCTA-QUOTIENT-CLAIM\0\x01'
 # the audit is O(n^4) per operation table, so a receiver bounds what it replays
@@ -30,6 +30,10 @@ class QuotientPolicy:
     query_fields: tuple[str, ...]
     # operation codes the merge must respect; tables come from the bundled DAG, not the sender
     operations: tuple[str, ...] = ()
+    causal_contract: CausalContract = CausalContract.STRICT
+
+    def __post_init__(self):
+        object.__setattr__(self, 'causal_contract', CausalContract(self.causal_contract))
 
 def _name(s):
     data = s.encode('utf-8')
@@ -130,7 +134,8 @@ def check_quotient_claim(claim: QuotientClaim, snapshot, labels: set[bytes], nod
     for code in policy.operations:
         tables[code] = _operation_table(code, labels, nodes, parents)
     report = audit_minimal_quotient(carrier, partitions, tables, observations,
-                                    policy.query_fields, _causal_edges(labels, parents))
+                                    policy.query_fields, _causal_edges(labels, parents),
+                                    policy.causal_contract)
     if not report.feasible: return ('quotient is not admissible under receiver policy',)
     classes = {}
     for element, label in report.classes.items(): classes.setdefault(label, set()).add(element)

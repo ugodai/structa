@@ -15,6 +15,7 @@ from ..dag.verify import validate_node_encoding
 from ..witness.graph_integrity import (GraphSnapshot, IntegrityManifest, encode_graph_snapshot,
     decode_graph_snapshot, encode_integrity_manifest, decode_integrity_manifest, verify_graph_snapshot)
 from .spcp import MAX_PAYLOAD
+from ..quotient.minimal_quotient import CausalContract
 from .quotient_claim import (QuotientClaim, QuotientPolicy, encode_quotient_claim,
     decode_quotient_claim, check_quotient_claim, quotient_rationale)
 
@@ -30,6 +31,8 @@ class BundleVerification:
     snapshot: GraphSnapshot | None = None
     checkpoint: cp.AnchorCheckpoint | None = None
     quotient_checked: bool = False
+    # which contract the replay applied; None when nothing was replayed
+    causal_contract: CausalContract | None = None
 
 def _labels(snapshot: GraphSnapshot) -> set[bytes]:
     partitions = [v.partition for v in snapshot.vertices]
@@ -129,4 +132,5 @@ def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
         return fail('referenced node missing from bundle')
     except (ValueError, TypeError, IndexError, OverflowError, RecursionError) as e:
         return fail(f'malformed bundle: {e}')
-    return BundleVerification(True, (), tuple(raw_nodes), snapshot, c, quotient_policy is not None)
+    return BundleVerification(True, (), tuple(raw_nodes), snapshot, c, quotient_policy is not None,
+        None if quotient_policy is None else quotient_policy.causal_contract)

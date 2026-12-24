@@ -6,8 +6,16 @@ adding arbitrary extra merges.
 """
 from __future__ import annotations
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, Hashable, Iterable, Mapping
 from .quotient import audit_partial_operation, audit_provenance_quotient
+
+class CausalContract(str, Enum):
+    """STRICT: class members must have identical edges and reachability.
+    EXISTENTIAL: a class edge exists if any member edge does; the class graph must
+    stay acyclic, but it may contain paths no concrete members have."""
+    STRICT = 'strict'
+    EXISTENTIAL = 'existential'
 
 @dataclass(frozen=True, slots=True)
 class MinimalQuotientReport:
@@ -24,6 +32,8 @@ class MinimalQuotientReport:
     reachability_violations: tuple[Any, ...]
     definedness_violations: tuple[Any, ...]
     result_violations: tuple[Any, ...]
+    causal_contract: CausalContract = CausalContract.STRICT
+    class_graph_acyclic: bool = True
 
 
 def _reachability(xs, edges):
@@ -42,6 +52,7 @@ def audit_minimal_quotient(
     observations: Mapping[Hashable, Mapping[str, Any]],
     query_fields: Iterable[str],
     causal_edges: Iterable[tuple[Hashable, Hashable]],
+    causal_contract: CausalContract = CausalContract.STRICT,
 ) -> MinimalQuotientReport:
     """Compute least equivalence closure forced by local merges and operation outputs.
 
@@ -50,6 +61,7 @@ def audit_minimal_quotient(
     are merged. Iterate to a fixed point across all operation signatures. Then
     check query-field constancy, direct-edge saturation, and reachability saturation.
     """
+    causal_contract=CausalContract(causal_contract)
     xs=tuple(carrier)
     if len(set(xs)) != len(xs): raise ValueError('carrier elements must be unique')
     if set(observations) != set(xs): raise ValueError('observations must cover carrier')
@@ -115,7 +127,13 @@ def audit_minimal_quotient(
                 for bp in xs:
                     if classes[b]==classes[bp] and ((a,b) in reach)!=((ap,bp) in reach):
                         rv.append((a,b,ap,bp,'reachability changes under quotient'))
-    feasible=op_ok and p.query_preserved and p.causal_relation_preserved and not rv
+    class_reach=_reachability(classes, {(classes[a],classes[b]) for a,b in edges})
+    acyclic=not any(a==b for a,b in class_reach)
+    if causal_contract is CausalContract.STRICT:
+        causal_ok=p.causal_relation_preserved and not rv
+    else:
+        causal_ok=acyclic
+    feasible=op_ok and p.query_preserved and causal_ok
     return MinimalQuotientReport(classes,all_merges,extra,op_ok,p.query_preserved,
         p.causal_relation_preserved,not rv,feasible,p.query_violations,p.causal_violations,
-        tuple(rv),defv,resv)
+        tuple(rv),defv,resv,causal_contract,acyclic)

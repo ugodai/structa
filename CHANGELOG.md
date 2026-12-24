@@ -1563,3 +1563,10 @@ one cannot be detected. Replay is limited to 48 elements and 4 tables.
 Their tables are read from the bundled Operation nodes, replacing any sender
 table of the same name. This closes table omission for those codes; operation
 nodes left out of the graph entirely still cannot be detected.
+
+## Unreleased — selectable causal contract
+
+`CausalContract.STRICT` stays the default. `EXISTENTIAL` replaces the saturation
+checks with acyclicity of the class graph, which admits factorisations such as
+equivalent inputs with equivalent results, at the cost of possible paths that no
+concrete members have. `BundleVerification.causal_contract` names the one applied.

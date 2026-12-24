@@ -119,12 +119,12 @@ def run(work: Path) -> dict:
     for receipt in gossip.receipts: state.record_receipt(receipt)
 
     # Recovery into an empty store
-    # GAP: stored state keeps receipt summaries, not the signed receipts.
     backup = create_signed_recovery_snapshot(state, 'bob', 1, bob_key)
     restored = WitnessStateStore(work / 'restored.db')
     result = verify_and_restore_snapshot(backup, {'bob': public(bob_key)},
-        TrustedRecoveryCheckpoint('bob', 1, backup.snapshot_commitment), restored)
-    require(result.valid and restored.receipts() == state.receipts(), 'recovery failed')
+        TrustedRecoveryCheckpoint('bob', 1, backup.snapshot_commitment), restored, witness_keys)
+    require(result.valid and result.receipts_verified, f'recovery failed: {result.reason}')
+    require(restored.signed_receipts() == state.signed_receipts(), 'restored receipts differ')
 
     for closable in (alice, bob, *stores, state, restored):
         if hasattr(closable, 'close'): closable.close()

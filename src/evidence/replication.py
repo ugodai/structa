@@ -11,7 +11,7 @@ from ..dag.encoding import raw, u
 from ..anchoring.witness_receipts import WitnessReceipt, verify_witness_publication, WitnessPublication
 from ..anchoring.anchor_store import _digest
 from .witness_state import WitnessStateStore, ReplayConflict, _receipt_fingerprint
-from .recovery import snapshot_commitment, _canonical_bytes
+from .recovery import snapshot_commitment
 
 DELTA_DOMAIN=b'STRUCTA-WITNESS-DELTA-v1\0'
 
@@ -88,10 +88,9 @@ def apply_verified_delta(delta,verification,store):
             fp=_receipt_fingerprint(r)
             rows=store.db.execute('SELECT fingerprint FROM receipts WHERE witness_id=? AND sequence=?',(r.witness_id,r.latest_sequence)).fetchall()
             if rows:
-                if any(row[0]==fp for row in rows): continue
+                if any(row[0]==fp for row in rows): store._store_body(r,fp); continue
                 raise ReplayConflict('conflicting receipt in replicated delta')
-            store.db.execute('INSERT INTO receipts VALUES(?,?,?,?,?)',(r.witness_id,r.latest_sequence,fp,r.history_commitment,r.observed_anchor_hash))
-            store._append_event('receipt',fp)
+            store._insert_receipt(r,fp)
         for peer,seq,h in delta.peer_cursors:
             old=store.db.execute('SELECT sequence,evidence_hash FROM peer_cursors WHERE peer_id=?',(peer,)).fetchone()
             if old and (seq<old[0] or (seq==old[0] and h!=old[1])): raise ReplayConflict('replicated peer cursor conflicts with local state')

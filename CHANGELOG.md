@@ -1570,3 +1570,10 @@ nodes left out of the graph entirely still cannot be detected.
 checks with acyclicity of the class graph, which admits factorisations such as
 equivalent inputs with equivalent results, at the cost of possible paths that no
 concrete members have. `BundleVerification.causal_contract` names the one applied.
+
+## Unreleased — signed receipts survive recovery
+
+Breaking: recovery snapshot schema 2 carries full signed receipts; schema 1 is
+rejected. `WitnessStateStore.signed_receipts()` returns them. Restore verifies
+witness signatures only when `witness_keys` is passed (`receipts_verified`).
+Receipts stored by earlier versions must be recorded again before a snapshot.

@@ -29,6 +29,12 @@ def public(key):
 def require(condition, message):
     if not condition: raise RuntimeError(message)
 
+def observe(encoded):
+    """Receiver's own reading of a node: here, the type of an atom."""
+    require(encoded[0] == 1, 'expected an atom')
+    size = int.from_bytes(encoded[3:7], 'big')
+    return {'type': encoded[7:7 + size].decode('utf-8')}
+
 def build_graph(dag_dir):
     store = DagStore(dag_dir)
     store.put(Genesis.create(parameters={'run': 'example'}))
@@ -38,6 +44,7 @@ def build_graph(dag_dir):
 
     # Graph labels are node digests, which the evidence bundle checks.
     ids = tuple(n.digest.hex() for n in nodes)
+    claim = QuotientClaim((('view', ((nodes[0].digest, nodes[1].digest), (nodes[2].digest,))),))
     report = audit_minimal_quotient(ids,
         {'view': {ids[0]: 'a', ids[1]: 'a', ids[2]: 'b'}}, {},
         {i: {'type': n.atom_type} for i, n in zip(ids, nodes)}, ['type'], [])
@@ -51,9 +58,9 @@ def build_graph(dag_dir):
     graph = WitnessBackedTransitionGraph(system)
     source, target = graph.add_vertex(before), graph.add_vertex(after)
     result = graph.add_transition(source, target, 1, 'merge', 'example',
-                                  create_witness(before, after, system, 'same view'))
+                                  create_witness(before, after, system, quotient_rationale(claim)))
     require(result.accepted and graph.audit().valid, 'witnessed transition rejected')
-    return store, graph.export_snapshot(), graph.integrity_manifest()
+    return store, graph.export_snapshot(), graph.integrity_manifest(), claim
 
 def witness_evidence(witnesses):
     governor = Ed25519PrivateKey.generate()
@@ -72,7 +79,7 @@ def run(work: Path) -> dict:
     witness_keys = {w: public(k) for w, k in witnesses.items()}
 
     # Alice: build, anchor and sign
-    store, snapshot, manifest = build_graph(work / 'dag')
+    store, snapshot, manifest, claim = build_graph(work / 'dag')
     anchors = SQLiteAnchorStore(work / 'anchors.db')
     record = anchors.append('example-graph', manifest)
     signed = cp.sign_anchor_checkpoint(cp.create_anchor_checkpoint(record), anchor_key)
@@ -91,14 +98,15 @@ def run(work: Path) -> dict:
     responder = LinkResponder(tb, Responder('bob', bob_key, {'alice': public(alice_key)}, stores[1]))
     initiator.start(); responder.accept(); alice = initiator.finish(); bob = responder.finish()
     alice.send(MessageKind.SNAPSHOT,
-        build_evidence_bundle(store, snapshot, manifest, signed, tuple(graph_receipts)))
+        build_evidence_bundle(store, snapshot, manifest, signed, tuple(graph_receipts), claim))
     alice.send(MessageKind.GOSSIP, encode_gossip_batch(batch))
 
     # Bob: verify with keys he already trusts
     kind, payload = bob.receive()
     require(kind is MessageKind.SNAPSHOT, 'expected snapshot')
     checked = verify_evidence_bundle(payload, cp.AnchorTrustStore.from_public_keys([public(anchor_key)]),
-        witness_keys, minimum_witnesses=2)
+        witness_keys, minimum_witnesses=2,
+        quotient_policy=QuotientPolicy(observe, ('type',)))
     require(checked.valid, f'bad bundle: {checked.errors}')
 
     kind, payload = bob.receive()

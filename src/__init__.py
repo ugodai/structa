@@ -50,3 +50,5 @@ from .anchoring.graph_receipts import (GraphReceipt, GraphReceiptVerification, c
     verify_graph_receipts, encode_graph_receipt, decode_graph_receipt)
 from .anchoring.graph_witness import GraphWitness, WitnessRefusal
 from .evidence.bundle import BundleVerification, build_evidence_bundle, verify_evidence_bundle
+from .evidence.quotient_claim import (QuotientClaim, QuotientPolicy, quotient_rationale,
+    encode_quotient_claim, decode_quotient_claim)

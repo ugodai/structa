@@ -1,7 +1,8 @@
 """Self-contained evidence bundle: DAG nodes, witnessed graph, checkpoint, graph receipts.
 
-Every graph label must be the hex digest of a bundled DAG node. Verification does
-not re-run the quotient admissibility audit and does not show the content is true.
+Every graph label must be the hex digest of a bundled DAG node. The quotient is
+replayed only when the receiver passes a QuotientPolicy. Nothing here shows the
+content is true.
 """
 from __future__ import annotations
 from dataclasses import dataclass
@@ -14,8 +15,10 @@ from ..dag.verify import validate_node_encoding
 from ..witness.graph_integrity import (GraphSnapshot, IntegrityManifest, encode_graph_snapshot,
     decode_graph_snapshot, encode_integrity_manifest, decode_integrity_manifest, verify_graph_snapshot)
 from .spcp import MAX_PAYLOAD
+from .quotient_claim import (QuotientClaim, QuotientPolicy, encode_quotient_claim,
+    decode_quotient_claim, check_quotient_claim, quotient_rationale)
 
-MAGIC = b'STRUCTA-EVIDENCE-BUNDLE\0\x01'
+MAGIC = b'STRUCTA-EVIDENCE-BUNDLE\0\x02'
 MAX_BUNDLE_SIZE = MAX_PAYLOAD - 1  # one SecureLink message, minus its kind byte
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +29,7 @@ class BundleVerification:
     nodes: tuple[bytes, ...] = ()
     snapshot: GraphSnapshot | None = None
     checkpoint: cp.AnchorCheckpoint | None = None
+    quotient_checked: bool = False
 
 def _labels(snapshot: GraphSnapshot) -> set[bytes]:
     partitions = [v.partition for v in snapshot.vertices]
@@ -51,16 +55,17 @@ def _closure(labels: set[bytes], parents_of) -> set[bytes]:
 
 def _blob(b: bytes) -> bytes: return u(len(b), 32) + b
 
-def _encode(snapshot, manifest, checkpoint, receipts, nodes) -> bytes:
-    return b''.join([MAGIC, _blob(snapshot), _blob(manifest), _blob(checkpoint),
+def _encode(snapshot, manifest, checkpoint, claim, receipts, nodes) -> bytes:
+    return b''.join([MAGIC, _blob(snapshot), _blob(manifest), _blob(checkpoint), _blob(claim),
         u(len(receipts), 16), *map(_blob, receipts), u(len(nodes), 32), *map(_blob, nodes)])
 
 def build_evidence_bundle(store, snapshot: GraphSnapshot, manifest: IntegrityManifest,
-                          signed: cp.SignedAnchorCheckpoint, receipts: tuple[GraphReceipt, ...]) -> bytes:
+                          signed: cp.SignedAnchorCheckpoint, receipts: tuple[GraphReceipt, ...],
+                          claim: QuotientClaim | None = None) -> bytes:
     """store: a DagStore holding every referenced node and its ancestors."""
     digests = sorted(_closure(_labels(snapshot), store.parents_of))
     data = _encode(encode_graph_snapshot(snapshot), encode_integrity_manifest(manifest),
-        cp.encode_signed_anchor_checkpoint(signed),
+        cp.encode_signed_anchor_checkpoint(signed), b'' if claim is None else encode_quotient_claim(claim),
         [encode_graph_receipt(r) for r in sorted(receipts, key=lambda r: r.witness_id)],
         [store.get_encoded(d) for d in digests])
     if len(data) > MAX_BUNDLE_SIZE: raise ValueError('bundle exceeds one link message')
@@ -77,17 +82,18 @@ def _split(data: bytes):
         return data[pos - n:pos]
     def num(bits): return int.from_bytes(take(bits // 8), 'big')
     def blob(): return take(num(32))
-    head = blob(), blob(), blob()
+    head = blob(), blob(), blob(), blob()
     receipts = [blob() for _ in range(num(16))]
     nodes = [blob() for _ in range(num(32))]
     if pos != len(data): raise CanonicalEncodingError('trailing bundle bytes')
     return (*head, receipts, nodes)
 
 def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
-                           trusted_witness_keys: dict[str, bytes], minimum_witnesses: int = 1) -> BundleVerification:
+                           trusted_witness_keys: dict[str, bytes], minimum_witnesses: int = 1,
+                           quotient_policy: QuotientPolicy | None = None) -> BundleVerification:
     def fail(*errors): return BundleVerification(False, errors)
     try:
-        raw_snapshot, raw_manifest, raw_checkpoint, raw_receipts, raw_nodes = _split(data)
+        raw_snapshot, raw_manifest, raw_checkpoint, raw_claim, raw_receipts, raw_nodes = _split(data)
         snapshot = decode_graph_snapshot(raw_snapshot)
         if encode_graph_snapshot(snapshot) != raw_snapshot: return fail('non-canonical snapshot')
         manifest = decode_integrity_manifest(raw_manifest)
@@ -109,8 +115,18 @@ def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
             return fail('nodes not unique and ordered')
         labels = _labels(snapshot)
         if _closure(labels, parents.__getitem__) != set(parents): return fail('unreferenced node in bundle')
+        claim = decode_quotient_claim(raw_claim) if raw_claim else None
+        # binding is checked even when the receiver does not replay the audit
+        bound = {e.witness.rationale for e in snapshot.edges if e.witness.rationale.startswith('quotient:')}
+        if bound != (set() if claim is None else {quotient_rationale(claim)}):
+            return fail('claim is not the one bound into the witnessed graph')
+        if quotient_policy is not None:
+            if claim is None: return fail('receiver requires a quotient claim')
+            errors = check_quotient_claim(claim, snapshot, labels, {digest(n): n for n in raw_nodes},
+                                          parents, quotient_policy)
+            if errors: return fail(*errors)
     except KeyError:
         return fail('referenced node missing from bundle')
     except (ValueError, TypeError, IndexError, OverflowError, RecursionError) as e:
         return fail(f'malformed bundle: {e}')
-    return BundleVerification(True, (), tuple(raw_nodes), snapshot, c)
+    return BundleVerification(True, (), tuple(raw_nodes), snapshot, c, quotient_policy is not None)

@@ -1,0 +1,126 @@
+"""A replayable quotient claim: the sender asserts equivalences, the receiver checks them.
+
+The receiver derives observations from node bytes with its own function and causal
+edges from the DAG. The claim is signed through the witness rationale that carries
+its hash.
+"""
+from __future__ import annotations
+import hashlib
+from dataclasses import dataclass
+from typing import Callable, Mapping
+from ..dag.encoding import CanonicalEncodingError, u
+from ..quotient.minimal_quotient import audit_minimal_quotient
+
+MAGIC = b'STRUCTA-QUOTIENT-CLAIM\0\x01'
+# the audit is O(n^4) per operation table, so a receiver bounds what it replays
+MAX_CARRIER = 48
+MAX_TABLES = 4
+
+@dataclass(frozen=True, slots=True)
+class QuotientClaim:
+    """local_partitions: (name, blocks of equivalent digests).
+    operation_tables: (name, rows of (left, right, result or None))."""
+    local_partitions: tuple = ()
+    operation_tables: tuple = ()
+
+@dataclass(frozen=True)
+class QuotientPolicy:
+    """What the receiver insists a merge must preserve."""
+    observe: Callable[[bytes], Mapping]
+    query_fields: tuple[str, ...]
+
+def _name(s):
+    data = s.encode('utf-8')
+    return u(len(data), 16) + data
+
+def _digest(d):
+    if not isinstance(d, bytes) or len(d) != 32: raise CanonicalEncodingError('digest must be 32 bytes')
+    return d
+
+def encode_quotient_claim(claim: QuotientClaim) -> bytes:
+    out = [MAGIC, u(len(claim.local_partitions), 16)]
+    for name, blocks in sorted(claim.local_partitions):
+        blocks = sorted(sorted(set(b)) for b in blocks)
+        out += [_name(name), u(len(blocks), 16)]
+        for block in blocks: out += [u(len(block), 16), *map(_digest, block)]
+    out.append(u(len(claim.operation_tables), 16))
+    for name, rows in sorted(claim.operation_tables):
+        out += [_name(name), u(len(rows), 32)]
+        for a, b, r in sorted(rows, key=lambda x: (x[0], x[1])):
+            out += [_digest(a), _digest(b), b'\0' if r is None else b'\1' + _digest(r)]
+    return b''.join(out)
+
+def decode_quotient_claim(data: bytes) -> QuotientClaim:
+    if not data.startswith(MAGIC): raise CanonicalEncodingError('unsupported quotient claim')
+    pos = len(MAGIC)
+    def take(n):
+        nonlocal pos
+        if pos + n > len(data): raise CanonicalEncodingError('truncated quotient claim')
+        pos += n
+        return data[pos - n:pos]
+    def num(bits): return int.from_bytes(take(bits // 8), 'big')
+    def name(): return take(num(16)).decode('utf-8')
+    partitions = tuple((name(), tuple(tuple(take(32) for _ in range(num(16))) for _ in range(num(16))))
+                       for _ in range(num(16)))
+    def row():
+        a, b, flag = take(32), take(32), num(8)
+        return a, b, take(32) if flag else None
+    tables = tuple((name(), tuple(row() for _ in range(num(32)))) for _ in range(num(16)))
+    claim = QuotientClaim(partitions, tables)
+    if pos != len(data) or encode_quotient_claim(claim) != data:
+        raise CanonicalEncodingError('non-canonical quotient claim')
+    for group in (partitions, tables):
+        if len({n for n, _ in group}) != len(group): raise CanonicalEncodingError('duplicate name')
+    for _, rows in tables:
+        if len({(a, b) for a, b, _ in rows}) != len(rows): raise CanonicalEncodingError('duplicate table row')
+    return claim
+
+def quotient_rationale(claim: QuotientClaim) -> str:
+    """Put this in the rewrite witness so checkpoint and receipts cover the claim."""
+    return 'quotient:' + hashlib.sha256(encode_quotient_claim(claim)).hexdigest()
+
+def _causal_edges(labels, parents):
+    """Label -> label edges joined by a DAG path with no other label in between."""
+    edges = set()
+    for child in labels:
+        seen, pending = set(), list(parents[child])
+        while pending:
+            d = pending.pop()
+            if d in seen: continue
+            seen.add(d)
+            if d in labels: edges.add((d.hex(), child.hex()))
+            else: pending.extend(parents[d])
+    return edges
+
+def check_quotient_claim(claim: QuotientClaim, snapshot, labels: set[bytes], nodes: dict[bytes, bytes],
+                         parents: dict[bytes, tuple], policy: QuotientPolicy) -> tuple[str, ...]:
+    """Return errors; empty means the graph's merges follow from the claim and policy."""
+    if len(labels) > MAX_CARRIER or len(claim.operation_tables) > MAX_TABLES:
+        return ('quotient claim too large to replay',)
+    carrier = tuple(sorted(d.hex() for d in labels))
+    observations = {x: dict(policy.observe(nodes[bytes.fromhex(x)])) for x in carrier}
+    if any(f not in o for o in observations.values() for f in policy.query_fields):
+        return ('node lacks a required query field',)
+    partitions = {}
+    for name, blocks in claim.local_partitions:
+        partitions[name] = {}
+        for index, block in enumerate(blocks):
+            for d in block:
+                if d.hex() in partitions[name]: return ('element in two blocks',)
+                partitions[name][d.hex()] = index
+    tables = {name: {(a.hex(), b.hex()): None if r is None else r.hex() for a, b, r in rows}
+              for name, rows in claim.operation_tables}
+    report = audit_minimal_quotient(carrier, partitions, tables, observations,
+                                    policy.query_fields, _causal_edges(labels, parents))
+    if not report.feasible: return ('quotient is not admissible under receiver policy',)
+    classes = {}
+    for element, label in report.classes.items(): classes.setdefault(label, set()).add(element)
+    computed = {frozenset(c) for c in classes.values()}
+    discrete = {frozenset((x,)) for x in carrier}
+    shapes = {v.vertex_id: {frozenset(b) for b in v.partition} for v in snapshot.vertices}
+    if any(s not in (computed, discrete) for s in shapes.values()) or computed not in shapes.values():
+        return ('graph merges differ from the computed quotient',)
+    rationale = quotient_rationale(claim)
+    for edge in snapshot.edges:
+        if shapes[edge.target] == computed and edge.witness.rationale == rationale: return ()
+    return ('claim is not the one bound into the witnessed graph',)

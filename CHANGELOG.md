@@ -1549,3 +1549,10 @@ first history it sees, and a deleted or rolled-back database makes it forget.
 Adds `build_evidence_bundle` and `verify_evidence_bundle`. Graph labels must be
 bundled node digests. The quotient admissibility audit is not repeated, and a
 bundle must fit in one link message (under 1 MiB).
+
+## Unreleased — replayable quotient
+
+Breaking: evidence bundle format v2. A bundle may carry a `QuotientClaim`; a
+receiver passing a `QuotientPolicy` replays the audit with its own observations
+and causal edges from the DAG. Operation tables are still the sender's: omitting
+one cannot be detected. Replay is limited to 48 elements and 4 tables.

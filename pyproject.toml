@@ -12,8 +12,8 @@ dependencies = ["cryptography>=42"]
 test = ["pytest>=8"]
 
 [tool.setuptools]
-packages = ["dlp"]
-package-dir = { dlp = "src" }
+packages = ["structa"]
+package-dir = { structa = "src" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

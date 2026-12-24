@@ -1,7 +1,7 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from dlp.anchor_store import (KeyRegistry, register_anchor_key, revoke_anchor_key,
+from structa.anchor_store import (KeyRegistry, register_anchor_key, revoke_anchor_key,
  rotate_anchor_key, verify_key_registry, ThresholdPolicy, sign_threshold_checkpoint,
  verify_threshold_checkpoint, AnchorRecord, ZERO_HASH, anchor_record_hash, create_anchor_checkpoint)
 

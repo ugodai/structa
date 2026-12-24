@@ -1,5 +1,5 @@
 import pytest
-from dlp import Atom, Genesis, Operation, DagStore, ProvenanceRecord, ProvenanceArchive, audit_provenance
+from structa import Atom, Genesis, Operation, DagStore, ProvenanceRecord, ProvenanceArchive, audit_provenance
 
 
 def _fixture(tmp_path):

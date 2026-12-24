@@ -1494,3 +1494,8 @@ tracked per (peer, local role).
 Limits: an unauthenticated message 1 still costs the responder a key agreement and
 a signature (no rate limiting or cookies). Peer IDs travel in clear text. No
 automated rekey or network transport. This design has had no external review.
+
+## Unreleased — package rename
+
+Breaking: the import name `dlp` is now `structa`. Byte-level domain tags and magic
+values keep their `DLP` prefix, so stored data and digests are unchanged.

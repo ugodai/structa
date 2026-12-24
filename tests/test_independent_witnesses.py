@@ -1,7 +1,7 @@
 from dataclasses import replace
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from dlp.anchor_store import (GovernancePolicy, GovernanceHistory, KeyRegistry, register_anchor_key,
+from structa.anchor_store import (GovernancePolicy, GovernanceHistory, KeyRegistry, register_anchor_key,
     create_governance_genesis_trust, create_governance_history_anchor,
     create_witness_receipt, WitnessPublication, verify_witness_publication,
     compare_witness_observations)

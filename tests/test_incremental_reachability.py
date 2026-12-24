@@ -1,7 +1,7 @@
 import random
 import pytest
-from dlp import IncrementalReachability
-from dlp.minimal_quotient import _reachability
+from structa import IncrementalReachability
+from structa.minimal_quotient import _reachability
 
 
 def test_seeded_random_edge_insertions_match_full_transitive_closure():

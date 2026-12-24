@@ -1,5 +1,5 @@
 import pytest
-from dlp import audit_composition
+from structa import audit_composition
 
 
 def test_composition_preserves_local_and_cross_boundary_operations_and_causality():

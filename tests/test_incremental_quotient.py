@@ -1,5 +1,5 @@
 import pytest
-from dlp import IncrementalMGQ, audit_minimal_quotient
+from structa import IncrementalMGQ, audit_minimal_quotient
 
 
 def test_incremental_batches_match_full_snapshot_oracle():

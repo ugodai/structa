@@ -1,6 +1,6 @@
 """Versioned canonical binary encoding for MGQ state commitments.
 
-Contract v1 accepts the value domain supported by dlp.encoding.enc: None, bool,
+Contract v1 accepts the value domain supported by structa.encoding.enc: None, bool,
 int, bytes, NFC strings, lists/tuples, and string-keyed maps. Identifiers and
 partition labels must belong to that domain. No repr(), pickle, locale, or hash()
 participates in the encoding.

@@ -1,5 +1,5 @@
 import pytest
-from dlp import Atom,Genesis,Operation,DagStore,MissingParentError,CorruptStoreError
+from structa import Atom,Genesis,Operation,DagStore,MissingParentError,CorruptStoreError
 
 def test_store_reopen_and_idempotence(tmp_path):
  s=DagStore(tmp_path);a=Atom.create('a',{'x':[1,2]});g=Genesis.create(parameters={});s.put(a);s.put(g);assert s.put(a)==a.digest

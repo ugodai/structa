@@ -17,7 +17,7 @@ Experimental Python reference implementation of verifiable provenance: a content
 
 ## Installation
 
-Requires Python 3.10 or newer. The distribution is named `structa`; the import name is `dlp`.
+Requires Python 3.10 or newer. The package is installed and imported as `structa`.
 
 ```bash
 git clone https://github.com/ugodai/structa.git
@@ -32,7 +32,7 @@ pip install -e ".[test]"
 ### Store and verify a DAG
 
 ```python
-from dlp import Atom, Genesis, DagStore, verify_store
+from structa import Atom, Genesis, DagStore, verify_store
 
 store = DagStore("demo-dag")
 store.put(Genesis.create(parameters={"origin": "demo"}))
@@ -49,7 +49,7 @@ Both sides run in one process here. In real use, each holds only its own private
 ```python
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from dlp import Initiator, Responder, SPCPReplayStore
+from structa import Initiator, Responder, SPCPReplayStore
 
 def public(key):
     return key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
@@ -71,7 +71,7 @@ print(bob_channel.decrypt(frame))     # b'hello'
 
 | Path | Contents |
 |---|---|
-| `src/` | The `dlp` package |
+| `src/` | The `structa` package |
 | `tests/` | Test suite |
 | `benchmarks_incremental.py` | Incremental reachability benchmark |
 | `CHANGELOG.md` | Milestone notes, design rationale and stated limits |

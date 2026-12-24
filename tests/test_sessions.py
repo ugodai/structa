@@ -2,7 +2,7 @@ from dataclasses import replace
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from dlp.sessions import *
+from structa.sessions import *
 def pub(k):return k.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
 def handshake():
     a,b=Ed25519PrivateKey.generate(),Ed25519PrivateKey.generate()

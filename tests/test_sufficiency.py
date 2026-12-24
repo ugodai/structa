@@ -1,5 +1,5 @@
 import pytest
-from dlp import minimal_sufficient_fields, query_equivalent
+from structa import minimal_sufficient_fields, query_equivalent
 
 
 def test_minimal_sufficient_field_subset_for_query():

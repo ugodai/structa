@@ -1,5 +1,5 @@
 import pytest
-from dlp import audit_interface_stability
+from structa import audit_interface_stability
 
 
 def test_local_partitions_generate_least_global_equivalence_and_stable_case():

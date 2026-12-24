@@ -1,7 +1,7 @@
 """Reproducible sparse-graph benchmark for incremental reachability."""
 from __future__ import annotations
 import argparse, json, platform, random, time, tracemalloc
-from dlp import IncrementalReachability
+from structa import IncrementalReachability
 
 def run(n, seed=2162026):
     rng=random.Random(seed+n)

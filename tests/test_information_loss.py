@@ -1,5 +1,5 @@
 import pytest
-from dlp import construct_witness, minimum_state_bits, History
+from structa import construct_witness, minimum_state_bits, History
 
 
 def test_same_node_can_have_distinct_external_histories():

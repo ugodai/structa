@@ -1,5 +1,5 @@
 import pytest
-from dlp import audit_minimal_quotient
+from structa import audit_minimal_quotient
 
 
 def test_least_operation_congruence_closure_adds_only_forced_output_merges():

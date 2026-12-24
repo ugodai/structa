@@ -1,5 +1,5 @@
 import pytest
-from dlp import audit_partial_operation, audit_provenance_quotient, quotient_commitment
+from structa import audit_partial_operation, audit_provenance_quotient, quotient_commitment
 
 
 def test_partial_operation_quotient_preserves_definedness_and_results():

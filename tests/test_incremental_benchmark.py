@@ -1,5 +1,5 @@
 import random
-from dlp import IncrementalMGQ, audit_minimal_quotient
+from structa import IncrementalMGQ, audit_minimal_quotient
 
 
 def test_seeded_random_append_sequences_match_full_oracle_every_revision():
@@ -59,7 +59,7 @@ def test_new_operation_rows_are_indexed_even_when_arguments_are_old_nodes():
 
 
 def test_integrated_causal_index_matches_full_closure_each_revision():
-    from dlp.minimal_quotient import _reachability
+    from structa.minimal_quotient import _reachability
     e=IncrementalMGQ()
     first_nodes=('a','b','c')
     first_edges={('a','b'),('b','c')}
@@ -122,7 +122,7 @@ def test_rejected_validation_does_not_advance_revision_or_commitment():
 
 
 def test_binary_commitment_is_order_independent_and_has_fixed_vector():
-    from dlp.commitment import encode_mgq_state, mgq_commitment
+    from structa.commitment import encode_mgq_state, mgq_commitment
     state=dict(classes=[['a','b'],['c']], causal_edges={('a','c')},
         query_fields=('kind',), operations={'op':{('a','c'):'c'}},
         observations={'a':{'kind':'x'},'b':{'kind':'x'},'c':{'kind':'y'}},
@@ -140,8 +140,8 @@ def test_binary_commitment_is_order_independent_and_has_fixed_vector():
 
 
 def test_binary_commitment_rejects_unsupported_python_objects():
-    from dlp.commitment import mgq_commitment
-    from dlp.encoding import CanonicalEncodingError
+    from structa.commitment import mgq_commitment
+    from structa.encoding import CanonicalEncodingError
     import pytest
     with pytest.raises(CanonicalEncodingError):
         mgq_commitment(classes=[[object()]],causal_edges=set(),query_fields=(),
@@ -180,7 +180,7 @@ def test_quotient_dynamics_detects_operation_induced_merge():
 
 
 def test_quotient_transition_graph_deduplicates_convergent_states():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
+    from structa.quotient_transition_graph import QuotientTransitionGraph
     g=QuotientTransitionGraph()
     p0=(('a',),('b',))
     p1=(('a','b'),)
@@ -208,8 +208,8 @@ def test_incremental_mgq_exposes_quotient_transition_graph():
 
 
 def test_structural_branch_analysis_detects_divergence_convergence_and_separation():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
-    from dlp.structural_branches import StructuralBranchAnalysis
+    from structa.quotient_transition_graph import QuotientTransitionGraph
+    from structa.structural_branches import StructuralBranchAnalysis
     g=QuotientTransitionGraph()
     parts=[(('a',),),(('b',),),(('c',),),(('d',),),(('e',),)]
     ids=[g.add_vertex(p) for p in parts]
@@ -225,8 +225,8 @@ def test_structural_branch_analysis_detects_divergence_convergence_and_separatio
 
 
 def test_structural_branch_analysis_reports_observed_cycles_as_scc():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
-    from dlp.structural_branches import StructuralBranchAnalysis
+    from structa.quotient_transition_graph import QuotientTransitionGraph
+    from structa.structural_branches import StructuralBranchAnalysis
     g=QuotientTransitionGraph()
     p=[(('a',),),(('b',),)]
     for rev,i in enumerate((0,1,0),1): g.observe(rev,p[i],'observed',str(rev))
@@ -236,8 +236,8 @@ def test_structural_branch_analysis_reports_observed_cycles_as_scc():
 
 
 def test_structural_invariants_prove_carrier_separation_under_merge_only_system():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
-    from dlp.structural_invariants import StructuralInvariantAnalysis
+    from structa.quotient_transition_graph import QuotientTransitionGraph
+    from structa.structural_invariants import StructuralInvariantAnalysis
     g=QuotientTransitionGraph()
     a=g.add_vertex((('a',),('b',)))
     b=g.add_vertex((('a','b'),))
@@ -250,8 +250,8 @@ def test_structural_invariants_prove_carrier_separation_under_merge_only_system(
 
 
 def test_structural_invariants_use_monotone_class_count_for_one_way_separation():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
-    from dlp.structural_invariants import StructuralInvariantAnalysis
+    from structa.quotient_transition_graph import QuotientTransitionGraph
+    from structa.structural_invariants import StructuralInvariantAnalysis
     g=QuotientTransitionGraph()
     merged=g.add_vertex((('a','b'),))
     split=g.add_vertex((('a',),('b',)))
@@ -262,8 +262,8 @@ def test_structural_invariants_use_monotone_class_count_for_one_way_separation()
 
 
 def test_structural_invariants_reject_non_coarsening_edge():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
-    from dlp.structural_invariants import StructuralInvariantAnalysis
+    from structa.quotient_transition_graph import QuotientTransitionGraph
+    from structa.structural_invariants import StructuralInvariantAnalysis
     g=QuotientTransitionGraph()
     a=g.add_vertex((('a','b'),))
     b=g.add_vertex((('a',),('b',)))
@@ -273,8 +273,8 @@ def test_structural_invariants_reject_non_coarsening_edge():
 
 
 def test_transformation_system_split_only_has_reverse_class_count_monotonicity():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
-    from dlp.structural_invariants import StructuralInvariantAnalysis, TransformationSystem
+    from structa.quotient_transition_graph import QuotientTransitionGraph
+    from structa.structural_invariants import StructuralInvariantAnalysis, TransformationSystem
     g=QuotientTransitionGraph()
     merged=g.add_vertex((('a','b'),))
     split=g.add_vertex((('a',),('b',)))
@@ -286,8 +286,8 @@ def test_transformation_system_split_only_has_reverse_class_count_monotonicity()
 
 
 def test_transformation_system_merge_split_removes_class_count_certificate():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
-    from dlp.structural_invariants import StructuralInvariantAnalysis, TransformationSystem
+    from structa.quotient_transition_graph import QuotientTransitionGraph
+    from structa.structural_invariants import StructuralInvariantAnalysis, TransformationSystem
     g=QuotientTransitionGraph()
     g.add_vertex((('a','b'),))
     g.add_vertex((('a',),('b',)))
@@ -296,8 +296,8 @@ def test_transformation_system_merge_split_removes_class_count_certificate():
 
 
 def test_carrier_changing_system_does_not_claim_carrier_invariant():
-    from dlp.quotient_transition_graph import QuotientTransitionGraph
-    from dlp.structural_invariants import StructuralInvariantAnalysis, TransformationSystem
+    from structa.quotient_transition_graph import QuotientTransitionGraph
+    from structa.structural_invariants import StructuralInvariantAnalysis, TransformationSystem
     g=QuotientTransitionGraph()
     a=g.add_vertex((('a',),))
     b=g.add_vertex((('a',),('b',)))
@@ -308,8 +308,8 @@ def test_carrier_changing_system_does_not_claim_carrier_invariant():
 
 
 def test_rewrite_witness_merge_is_replayable_and_verifiable():
-    from dlp.rewrite_witness import create_witness, verify_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.rewrite_witness import create_witness, verify_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.merge_only()
     before=(('a',),('b',))
     after=(('a','b'),)
@@ -322,8 +322,8 @@ def test_rewrite_witness_merge_is_replayable_and_verifiable():
 
 def test_rewrite_witness_rejects_split_under_merge_only_system():
     from dataclasses import replace
-    from dlp.rewrite_witness import create_witness, verify_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.rewrite_witness import create_witness, verify_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.merge_only()
     witness=create_witness((('a','b'),),(('a',),('b',)),system)
     result=verify_witness(witness,system)
@@ -333,8 +333,8 @@ def test_rewrite_witness_rejects_split_under_merge_only_system():
 
 def test_rewrite_witness_detects_tampered_operation_and_affected_relata():
     from dataclasses import replace
-    from dlp.rewrite_witness import create_witness, verify_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.rewrite_witness import create_witness, verify_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.merge_only()
     witness=create_witness((('a',),('b',)),(('a','b'),),system)
     tampered=replace(witness,operation='split',affected_relata=('a',))
@@ -345,8 +345,8 @@ def test_rewrite_witness_detects_tampered_operation_and_affected_relata():
 
 
 def test_rewrite_witness_checks_add_and_remove_capabilities_separately():
-    from dlp.rewrite_witness import create_witness, verify_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.rewrite_witness import create_witness, verify_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.carrier_changing()
     add=create_witness((('a',),),(('a',),('b',)),system)
     remove=create_witness((('a',),('b',)),(('a',),),system)
@@ -355,9 +355,9 @@ def test_rewrite_witness_checks_add_and_remove_capabilities_separately():
 
 
 def test_witness_backed_graph_accepts_verified_edge_and_reachability():
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.merge_only()
     graph=WitnessBackedTransitionGraph(system)
     before=(('a',),('b',)); after=(('a','b'),)
@@ -373,9 +373,9 @@ def test_witness_backed_graph_accepts_verified_edge_and_reachability():
 
 
 def test_witness_backed_graph_rejects_invalid_witness_without_edge():
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.merge_only()
     graph=WitnessBackedTransitionGraph(system)
     before=(('a','b'),); after=(('a',),('b',))
@@ -388,9 +388,9 @@ def test_witness_backed_graph_rejects_invalid_witness_without_edge():
 
 
 def test_witness_backed_graph_rejects_endpoint_mismatch():
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.merge_only()
     graph=WitnessBackedTransitionGraph(system)
     a=graph.add_vertex((('a',),('b',)))
@@ -404,9 +404,9 @@ def test_witness_backed_graph_rejects_endpoint_mismatch():
 
 
 def test_rewrite_witness_canonical_encoding_and_hash_are_order_independent():
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.witness_encoding import encode_rewrite_witness, rewrite_witness_hash
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
+    from structa.witness_encoding import encode_rewrite_witness, rewrite_witness_hash
     system=TransformationSystem.merge_only()
     a=create_witness((('a',),('b',)),(('a','b'),),system,'merge')
     b=create_witness((('b',),('a',)),(('b','a'),),system,'merge')
@@ -415,9 +415,9 @@ def test_rewrite_witness_canonical_encoding_and_hash_are_order_independent():
 
 
 def test_witnessed_transition_commitment_binds_both_endpoints_and_witness():
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.witness_encoding import witnessed_transition_commitment
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
+    from structa.witness_encoding import witnessed_transition_commitment
     w=create_witness((('a',),('b',)),(('a','b'),),TransformationSystem.merge_only(),'merge')
     a='00'*32; b='11'*32
     c=witnessed_transition_commitment(a,w,b)
@@ -428,19 +428,19 @@ def test_witnessed_transition_commitment_binds_both_endpoints_and_witness():
 
 def test_witnessed_transition_commitment_rejects_malformed_endpoint_commitments():
     import pytest
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.witness_encoding import witnessed_transition_commitment
-    from dlp.encoding import CanonicalEncodingError
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
+    from structa.witness_encoding import witnessed_transition_commitment
+    from structa.encoding import CanonicalEncodingError
     w=create_witness((('a',),),(('a',),),TransformationSystem.merge_only())
     with pytest.raises(CanonicalEncodingError):
         witnessed_transition_commitment('not-a-hash',w,'00'*32)
 
 
 def test_rewrite_witness_v1_golden_vectors():
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.witness_encoding import (encode_rewrite_witness, rewrite_witness_hash,
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
+    from structa.witness_encoding import (encode_rewrite_witness, rewrite_witness_hash,
                                       witnessed_transition_commitment)
     witness=create_witness((('a',),('b',)),(('a','b'),),
                            TransformationSystem.merge_only(),'merge')
@@ -451,9 +451,9 @@ def test_rewrite_witness_v1_golden_vectors():
 
 def test_witness_graph_detects_tampered_transition_commitment():
     from dataclasses import replace
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.merge_only(); graph=WitnessBackedTransitionGraph(system)
     before=(('a',),('b',)); after=(('a','b'),)
     a=graph.add_vertex(before); b=graph.add_vertex(after)
@@ -465,9 +465,9 @@ def test_witness_graph_detects_tampered_transition_commitment():
 
 
 def test_witness_graph_requires_endpoint_state_commitments():
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
     system=TransformationSystem.merge_only(); graph=WitnessBackedTransitionGraph(system)
     before=(('a',),('b',)); after=(('a','b'),)
     a=graph.add_vertex(before); b=graph._graph.add_vertex(after)
@@ -478,7 +478,7 @@ def test_witness_graph_requires_endpoint_state_commitments():
 
 
 def test_partition_state_commitment_is_canonical_and_golden():
-    from dlp.state_encoding import encode_partition_state, partition_state_commitment
+    from structa.state_encoding import encode_partition_state, partition_state_commitment
     a=(('a',),('b','c')); b=(('c','b'),('a',))
     assert encode_partition_state(a)==encode_partition_state(b)
     assert partition_state_commitment(a)==partition_state_commitment(b)
@@ -486,8 +486,8 @@ def test_partition_state_commitment_is_canonical_and_golden():
 
 
 def test_witness_graph_audit_detects_vertex_commitment_corruption():
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.structural_invariants import TransformationSystem
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.structural_invariants import TransformationSystem
     graph=WitnessBackedTransitionGraph(TransformationSystem.merge_only())
     v=graph.add_vertex((('a',),))
     assert graph.audit().valid
@@ -498,9 +498,9 @@ def test_witness_graph_audit_detects_vertex_commitment_corruption():
 
 def test_witness_graph_audit_detects_edge_corruption():
     from dataclasses import replace
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
     graph=WitnessBackedTransitionGraph(TransformationSystem.merge_only())
     before=(('a',),('b',)); after=(('a','b'),)
     a=graph.add_vertex(before); b=graph.add_vertex(after)
@@ -512,10 +512,10 @@ def test_witness_graph_audit_detects_edge_corruption():
 
 
 def test_graph_snapshot_manifest_independent_verification_and_golden_root():
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.graph_integrity import verify_graph_snapshot
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
+    from structa.graph_integrity import verify_graph_snapshot
     system=TransformationSystem.merge_only(); graph=WitnessBackedTransitionGraph(system)
     before=(('a',),('b',)); after=(('a','b'),)
     a=graph.add_vertex(before); b=graph.add_vertex(after)
@@ -530,10 +530,10 @@ def test_graph_snapshot_manifest_independent_verification_and_golden_root():
 
 def test_independent_graph_verifier_detects_snapshot_and_manifest_corruption():
     from dataclasses import replace
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.graph_integrity import verify_graph_snapshot
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
+    from structa.graph_integrity import verify_graph_snapshot
     system=TransformationSystem.merge_only(); graph=WitnessBackedTransitionGraph(system)
     before=(('a',),('b',)); after=(('a','b'),)
     a=graph.add_vertex(before); b=graph.add_vertex(after)
@@ -546,10 +546,10 @@ def test_independent_graph_verifier_detects_snapshot_and_manifest_corruption():
 
 
 def test_graph_snapshot_and_manifest_binary_roundtrip_is_byte_exact():
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.rewrite_witness import create_witness
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.graph_integrity import (encode_graph_snapshot, decode_graph_snapshot,
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.rewrite_witness import create_witness
+    from structa.structural_invariants import TransformationSystem
+    from structa.graph_integrity import (encode_graph_snapshot, decode_graph_snapshot,
         encode_integrity_manifest, decode_integrity_manifest, verify_graph_snapshot)
     system=TransformationSystem.merge_only(); graph=WitnessBackedTransitionGraph(system)
     before=(('a',),('b',)); after=(('a','b'),)
@@ -565,10 +565,10 @@ def test_graph_snapshot_and_manifest_binary_roundtrip_is_byte_exact():
 
 def test_snapshot_decoder_rejects_truncation_trailing_and_bad_magic():
     import pytest
-    from dlp.encoding import CanonicalEncodingError
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.graph_integrity import encode_graph_snapshot, decode_graph_snapshot
+    from structa.encoding import CanonicalEncodingError
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.structural_invariants import TransformationSystem
+    from structa.graph_integrity import encode_graph_snapshot, decode_graph_snapshot
     graph=WitnessBackedTransitionGraph(TransformationSystem.merge_only())
     graph.add_vertex((('a',),)); data=encode_graph_snapshot(graph.export_snapshot())
     for bad in (data[:-1], data+b'\0', b'X'+data[1:]):
@@ -576,10 +576,10 @@ def test_snapshot_decoder_rejects_truncation_trailing_and_bad_magic():
 
 
 def test_sqlite_anchor_store_append_chain_and_restart(tmp_path):
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.graph_integrity import build_integrity_manifest
-    from dlp.anchor_store import SQLiteAnchorStore, verify_anchor_history
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.structural_invariants import TransformationSystem
+    from structa.graph_integrity import build_integrity_manifest
+    from structa.anchor_store import SQLiteAnchorStore, verify_anchor_history
     graph=WitnessBackedTransitionGraph(TransformationSystem.merge_only())
     graph.add_vertex((('a',),)); snap=graph.export_snapshot(); manifest=build_integrity_manifest(snap)
     path=tmp_path/'anchors.sqlite'; store=SQLiteAnchorStore(path)
@@ -594,10 +594,10 @@ def test_sqlite_anchor_store_append_chain_and_restart(tmp_path):
 
 def test_anchor_store_detects_rollback_fork_and_snapshot_mismatch(tmp_path):
     from dataclasses import replace
-    from dlp.witness_backed_graph import WitnessBackedTransitionGraph
-    from dlp.structural_invariants import TransformationSystem
-    from dlp.graph_integrity import build_integrity_manifest
-    from dlp.anchor_store import SQLiteAnchorStore, verify_anchor_history, verify_snapshot_against_anchor
+    from structa.witness_backed_graph import WitnessBackedTransitionGraph
+    from structa.structural_invariants import TransformationSystem
+    from structa.graph_integrity import build_integrity_manifest
+    from structa.anchor_store import SQLiteAnchorStore, verify_anchor_history, verify_snapshot_against_anchor
     graph=WitnessBackedTransitionGraph(TransformationSystem.merge_only()); graph.add_vertex((('a',),))
     snap=graph.export_snapshot(); manifest=build_integrity_manifest(snap)
     store=SQLiteAnchorStore(tmp_path/'a.sqlite'); record=store.append('g',manifest)
@@ -608,6 +608,6 @@ def test_anchor_store_detects_rollback_fork_and_snapshot_mismatch(tmp_path):
 
 
 def test_anchor_record_hash_golden_vector():
-    from dlp.anchor_store import anchor_record_hash
+    from structa.anchor_store import anchor_record_hash
     assert anchor_record_hash('demo-graph',1,'11'*32,'22'*32,'00'*32,
         '2026-12-24T00:00:00Z') == '869bc17ff868897232a33794e8617d1d2e0e10f8dea5affa22fcae17b73aecab'

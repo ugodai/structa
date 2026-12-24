@@ -1,5 +1,5 @@
 import pytest
-from dlp import audit_quotient_composition
+from structa import audit_quotient_composition
 
 
 def test_quotient_composition_law_holds_for_well_defined_induced_maps():

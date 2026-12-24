@@ -1,7 +1,7 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from dlp.spcp import *
+from structa.spcp import *
 
 def pub(k): return k.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)
 def flip(b,i): b=bytearray(b); b[i]^=1; return bytes(b)

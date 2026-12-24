@@ -1,9 +1,9 @@
 from dataclasses import replace
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from dlp.anchor_store import WitnessReceipt
-from dlp.witness_state import WitnessStateStore
-from dlp.recovery import (TrustedRecoveryCheckpoint, create_signed_recovery_snapshot,
+from structa.anchor_store import WitnessReceipt
+from structa.witness_state import WitnessStateStore
+from structa.recovery import (TrustedRecoveryCheckpoint, create_signed_recovery_snapshot,
     verify_signed_recovery_snapshot, verify_and_restore_snapshot)
 Z='00'*32
 def pub(k):return k.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)

@@ -74,13 +74,13 @@ class ReconciliationReport:
 
 
 def reconcile_gossip(batch: GossipBatch, trusted_keys: dict[str, bytes], minimum_receipts: int = 1) -> ReconciliationReport:
-    valid=[]; rejected=set(); by_witness={}; by_sequence={}; parent_conflicts=set()
+    valid=[]; rejected=set(); by_position={}; conflicting=set(); by_sequence={}; parent_conflicts=set()
     for a in batch.announcements:
         if not verify_announcement(a, trusted_keys): rejected.add(a.witness_id); continue
         valid.append(a)
-        fingerprint=(a.sequence,a.history_commitment,a.anchor_hash,a.previous_anchor_hash)
-        if a.witness_id in by_witness and by_witness[a.witness_id] != fingerprint: rejected.add(a.witness_id)
-        by_witness[a.witness_id]=fingerprint
+        statement=(a.history_commitment,a.genesis_commitment,a.previous_anchor_hash,a.anchor_hash)
+        if by_position.setdefault((a.witness_id,a.sequence),statement)!=statement:
+            conflicting.add(a.witness_id); rejected.add(a.witness_id)
         by_sequence.setdefault(a.sequence,set()).add((a.history_commitment,a.anchor_hash))
     # A sequence may have only one parent hash for a given preceding sequence.
     for seq in {a.sequence for a in valid}:
@@ -90,8 +90,8 @@ def reconcile_gossip(batch: GossipBatch, trusted_keys: dict[str, bytes], minimum
     verification=verify_witness_publication(publication,trusted_keys,minimum_receipts)
     rejected.update(verification.rejected_witnesses)
     equivocations=set(verification.equivocations)
-    # Conflicting announcements from the same witness are equivocation even if receipts absent.
-    equivocations.update(w for w in by_witness if sum(1 for a in valid if a.witness_id==w)>1 and len({(a.sequence,a.history_commitment,a.anchor_hash) for a in valid if a.witness_id==w})>1)
+    # Conflicting announcements are equivocation even if receipts are absent.
+    equivocations.update(conflicting)
     divergent=tuple(sorted(seq for seq,values in by_sequence.items() if len(values)>1))
     accepted=tuple(sorted(set(verification.accepted_witnesses)-rejected-equivocations))
     errors=list(verification.errors)

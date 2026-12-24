@@ -1577,3 +1577,10 @@ Breaking: recovery snapshot schema 2 carries full signed receipts; schema 1 is
 rejected. `WitnessStateStore.signed_receipts()` returns them. Restore verifies
 witness signatures only when `witness_keys` is passed (`receipts_verified`).
 Receipts stored by earlier versions must be recorded again before a snapshot.
+
+## Unreleased — witness histories are not equivocation
+
+Fix: publication checks, gossip reconciliation and delta replication treated two
+sequences from one witness as equivocation. A conflict is now two different
+statements for one (witness, sequence). Every receipt signature is checked and
+identical repeats are ignored. Chain continuity between sequences is not checked.

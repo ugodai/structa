@@ -56,13 +56,14 @@ def verify_witness_publication(publication: WitnessPublication, trusted_witness_
     if minimum_witnesses < 1: return WitnessVerification(False,(),(),(),("invalid witness threshold",))
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     from cryptography.exceptions import InvalidSignature
+    # A witness may report many sequences; only differing statements for one
+    # sequence conflict. Every receipt's signature is checked.
     for receipt in publication.receipts:
         wid=receipt.witness_id
-        if wid in seen:
-            if seen[wid] != (receipt.latest_sequence, receipt.history_commitment, receipt.observed_anchor_hash):
-                equivocations.add(wid)
-            rejected.add(wid); continue
-        seen[wid]=(receipt.latest_sequence, receipt.history_commitment, receipt.observed_anchor_hash)
+        statement=(receipt.history_commitment,receipt.genesis_commitment,receipt.policy_count,
+                   receipt.latest_policy_commitment,receipt.previous_anchor_hash,receipt.observed_anchor_hash)
+        if seen.setdefault((wid,receipt.latest_sequence),statement)!=statement:
+            equivocations.add(wid); rejected.add(wid)
         public=trusted_witness_keys.get(wid)
         if public is None or len(public)!=32:
             rejected.add(wid); errors.append("unknown witness"); continue
@@ -75,6 +76,8 @@ def verify_witness_publication(publication: WitnessPublication, trusted_witness_
         except (ValueError, InvalidSignature, OverflowError):
             rejected.add(wid); errors.append("invalid witness receipt"); continue
         accepted.add(wid)
+    # one bad or conflicting receipt disqualifies the witness
+    accepted-=rejected
     if equivocations: errors.append("witness equivocation detected")
     if len(accepted)<minimum_witnesses: errors.append("witness threshold not met")
     return WitnessVerification(not errors,tuple(sorted(accepted)),tuple(sorted(rejected)),

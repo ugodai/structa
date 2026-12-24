@@ -1,5 +1,5 @@
 import pytest
-from structa.transport import *
+from structa.evidence.transport import *
 
 def test_frame_roundtrip_all_message_kinds():
     for kind in MessageKind:

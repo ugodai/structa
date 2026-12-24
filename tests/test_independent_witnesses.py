@@ -1,10 +1,9 @@
 from dataclasses import replace
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from structa.anchor_store import (GovernancePolicy, GovernanceHistory, KeyRegistry, register_anchor_key,
-    create_governance_genesis_trust, create_governance_history_anchor,
-    create_witness_receipt, WitnessPublication, verify_witness_publication,
-    compare_witness_observations)
+from structa.anchoring.governance import GovernancePolicy, GovernanceHistory, create_governance_genesis_trust, create_governance_history_anchor
+from structa.anchoring.keys import KeyRegistry, register_anchor_key
+from structa.anchoring.witness_receipts import create_witness_receipt, WitnessPublication, verify_witness_publication, compare_witness_observations
 
 def pub(k): return k.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
 def setup():

@@ -1,7 +1,7 @@
 """Canonical binary encoding and domain-separated hashes for rewrite witnesses."""
 from __future__ import annotations
 import hashlib
-from .encoding import CanonicalEncodingError, enc, raw, u
+from ..dag.encoding import CanonicalEncodingError, enc, raw, u
 from .rewrite_witness import RewriteWitness
 
 MAGIC = b"DLP-REWRITE-WITNESS\0"

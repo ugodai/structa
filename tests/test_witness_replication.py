@@ -1,9 +1,9 @@
 from dataclasses import replace
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from structa.anchor_store import WitnessReceipt, create_witness_receipt
-from structa.witness_state import WitnessStateStore, ReplayConflict
-from structa.replication import *
+from structa.anchoring.witness_receipts import WitnessReceipt, create_witness_receipt
+from structa.evidence.witness_state import WitnessStateStore, ReplayConflict
+from structa.evidence.replication import *
 Z='00'*32
 def pub(k):return k.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
 def make_receipt(wid,key,seq=1):
@@ -18,9 +18,9 @@ def test_delta_sign_verify_apply_and_replay(tmp_path):
         assert len(store.receipts())==1 and store.peer_cursors()[0].sequence==2
         assert store.verify_event_log()
 def create_witness_receipt_from_test(key):
-    from structa.anchor_store import WitnessReceipt, WITNESS_RECEIPT_DOMAIN
-    from structa.encoding import raw,u
-    from structa.anchor_store import _digest
+    from structa.anchoring.witness_receipts import WitnessReceipt, WITNESS_RECEIPT_DOMAIN
+    from structa.dag.encoding import raw, u
+    from structa.anchoring.anchor_store import _digest
     wid='w'; hist='11'*32;gen='22'*32;pol='33'*32;prev='00'*32;anchor='44'*32
     msg=WITNESS_RECEIPT_DOMAIN+u(len(raw(wid)),32)+raw(wid)+_digest(hist)+_digest(gen)+u(1,32)+u(1,64)+_digest(pol)+_digest(prev)+_digest(anchor)
     return WitnessReceipt(wid,hist,gen,1,1,pol,prev,anchor,key.sign(msg))

@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
-from .encoding import raw, u, enc, CanonicalEncodingError
+from ..dag.encoding import raw, u, enc, CanonicalEncodingError
 from .state_encoding import encode_partition_state, partition_state_commitment
 from .witness_encoding import encode_rewrite_witness, rewrite_witness_hash, witnessed_transition_commitment
 from .rewrite_witness import RewriteWitness, verify_witness

@@ -4,8 +4,8 @@ from dataclasses import dataclass
 import hashlib, json
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
-from .encoding import raw, u
-from .anchor_store import _digest
+from ..dag.encoding import raw, u
+from ..anchoring.anchor_store import _digest
 from .witness_state import WitnessStateStore, ReplayConflict
 
 SNAPSHOT_DOMAIN=b'DLP-WITNESS-RECOVERY-SNAPSHOT-v1\0'

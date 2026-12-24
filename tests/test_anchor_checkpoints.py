@@ -1,9 +1,6 @@
 import pytest
-from structa.anchor_store import (
-    AnchorRecord, ZERO_HASH, anchor_record_hash, create_anchor_checkpoint,
-    verify_anchor_checkpoint, encode_anchor_checkpoint, decode_anchor_checkpoint,
-    verify_history_against_checkpoint, CheckpointStatus, compare_anchor_histories,
-)
+from structa.anchoring.anchor_store import AnchorRecord, ZERO_HASH, anchor_record_hash
+from structa.anchoring.checkpoints import create_anchor_checkpoint, verify_anchor_checkpoint, encode_anchor_checkpoint, decode_anchor_checkpoint, verify_history_against_checkpoint, CheckpointStatus, compare_anchor_histories
 
 def history(graph_id='g', roots=('11','22','33')):
     out=[]; prev=ZERO_HASH

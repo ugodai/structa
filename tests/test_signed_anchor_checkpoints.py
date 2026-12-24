@@ -1,10 +1,8 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from structa.anchor_store import (AnchorRecord, ZERO_HASH, anchor_record_hash,
-    create_anchor_checkpoint, AnchorTrustStore, sign_anchor_checkpoint,
-    verify_signed_anchor_checkpoint, encode_signed_anchor_checkpoint,
-    decode_signed_anchor_checkpoint)
+from structa.anchoring.anchor_store import AnchorRecord, ZERO_HASH, anchor_record_hash
+from structa.anchoring.checkpoints import create_anchor_checkpoint, AnchorTrustStore, sign_anchor_checkpoint, verify_signed_anchor_checkpoint, encode_signed_anchor_checkpoint, decode_signed_anchor_checkpoint
 
 def checkpoint():
     rh=anchor_record_hash('graph-A',1,'11'*32,'22'*32,ZERO_HASH,None)

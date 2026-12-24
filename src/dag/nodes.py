@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from .encoding import encode_atom,encode_genesis,encode_operation,raw
+from .encoding import encode_atom, encode_genesis, encode_operation, raw
 import hashlib,unicodedata
 DOMAIN=b'STRUCTA-NODE-v1\0'
 def digest(b):return hashlib.sha256(DOMAIN+b).digest()

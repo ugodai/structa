@@ -1,0 +1,93 @@
+"""Independent witness receipts and consistency checks."""
+from __future__ import annotations
+from .governance import GovernanceHistoryAnchor
+from .anchor_store import _digest
+from dataclasses import dataclass
+from ..dag.encoding import u
+
+# DLP-02.39: independent witness receipts and cross-witness consistency checks.
+WITNESS_RECEIPT_DOMAIN = b"DLP-INDEPENDENT-WITNESS-RECEIPT-v1\0"
+
+@dataclass(frozen=True, slots=True)
+class WitnessReceipt:
+    witness_id: str
+    history_commitment: str
+    genesis_commitment: str
+    policy_count: int
+    latest_sequence: int
+    latest_policy_commitment: str
+    previous_anchor_hash: str
+    observed_anchor_hash: str
+    signature: bytes
+
+@dataclass(frozen=True, slots=True)
+class WitnessPublication:
+    receipts: tuple[WitnessReceipt, ...]
+
+@dataclass(frozen=True, slots=True)
+class WitnessVerification:
+    valid: bool
+    accepted_witnesses: tuple[str, ...]
+    rejected_witnesses: tuple[str, ...]
+    equivocations: tuple[str, ...]
+    errors: tuple[str, ...]
+
+
+def _witness_receipt_message(witness_id, anchor):
+    return (WITNESS_RECEIPT_DOMAIN + u(len(witness_id.encode("utf-8")),32) + witness_id.encode("utf-8") + _digest(anchor.history_commitment) +
+            _digest(anchor.genesis_commitment) + u(anchor.policy_count, 32) +
+            u(anchor.latest_sequence, 64) + _digest(anchor.latest_policy_commitment) +
+            _digest(anchor.previous_anchor_hash) + _digest(anchor.anchor_hash))
+
+
+def create_witness_receipt(anchor: GovernanceHistoryAnchor, witness_id: str, private_key) -> WitnessReceipt:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    if not isinstance(private_key, Ed25519PrivateKey): raise TypeError("expected Ed25519PrivateKey")
+    if not isinstance(witness_id, str) or not witness_id: raise ValueError("invalid witness ID")
+    message = _witness_receipt_message(witness_id, anchor)
+    return WitnessReceipt(witness_id, anchor.history_commitment, anchor.genesis_commitment,
+        anchor.policy_count, anchor.latest_sequence, anchor.latest_policy_commitment,
+        anchor.previous_anchor_hash, anchor.anchor_hash, private_key.sign(message))
+
+
+def verify_witness_publication(publication: WitnessPublication, trusted_witness_keys: dict[str, bytes],
+                               minimum_witnesses: int = 1) -> WitnessVerification:
+    errors=[]; accepted=set(); rejected=set(); seen={}; equivocations=set()
+    if minimum_witnesses < 1: return WitnessVerification(False,(),(),(),("invalid witness threshold",))
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    from cryptography.exceptions import InvalidSignature
+    for receipt in publication.receipts:
+        wid=receipt.witness_id
+        if wid in seen:
+            if seen[wid] != (receipt.latest_sequence, receipt.history_commitment, receipt.observed_anchor_hash):
+                equivocations.add(wid)
+            rejected.add(wid); continue
+        seen[wid]=(receipt.latest_sequence, receipt.history_commitment, receipt.observed_anchor_hash)
+        public=trusted_witness_keys.get(wid)
+        if public is None or len(public)!=32:
+            rejected.add(wid); errors.append("unknown witness"); continue
+        try:
+            Ed25519PublicKey.from_public_bytes(public).verify(receipt.signature,
+                WITNESS_RECEIPT_DOMAIN + u(len(wid.encode("utf-8")),32) + wid.encode("utf-8") + _digest(receipt.history_commitment) +
+                _digest(receipt.genesis_commitment) + u(receipt.policy_count,32) +
+                u(receipt.latest_sequence,64) + _digest(receipt.latest_policy_commitment) +
+                _digest(receipt.previous_anchor_hash) + _digest(receipt.observed_anchor_hash))
+        except (ValueError, InvalidSignature, OverflowError):
+            rejected.add(wid); errors.append("invalid witness receipt"); continue
+        accepted.add(wid)
+    if equivocations: errors.append("witness equivocation detected")
+    if len(accepted)<minimum_witnesses: errors.append("witness threshold not met")
+    return WitnessVerification(not errors,tuple(sorted(accepted)),tuple(sorted(rejected)),
+                               tuple(sorted(equivocations)),tuple(errors))
+
+
+def compare_witness_observations(publication: WitnessPublication) -> tuple[tuple[str, ...], ...]:
+    """Return groups of witnesses reporting different history commitments at one sequence."""
+    by_sequence={}
+    for receipt in publication.receipts:
+        by_sequence.setdefault(receipt.latest_sequence,{}).setdefault(receipt.history_commitment,set()).add(receipt.witness_id)
+    conflicts=[]
+    for sequence, commitments in by_sequence.items():
+        if len(commitments)>1:
+            for ids in commitments.values(): conflicts.append(tuple(sorted(ids)))
+    return tuple(conflicts)

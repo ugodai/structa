@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, Hashable, Mapping, Iterable
 from .minimal_quotient import MinimalQuotientReport, audit_minimal_quotient, _reachability
 from .incremental_reachability import IncrementalReachability
-from .commitment import mgq_commitment
+from ..dag.commitment import mgq_commitment
 from .quotient_dynamics import QuotientDynamics, StructuralChange
 
 @dataclass(frozen=True, slots=True)

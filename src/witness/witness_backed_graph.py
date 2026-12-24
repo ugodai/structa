@@ -1,7 +1,7 @@
 """Quotient transition graph whose edges require verified rewrite witnesses."""
 from __future__ import annotations
 from dataclasses import dataclass
-from .quotient_transition_graph import QuotientTransitionGraph, QuotientTransition
+from ..quotient.quotient_transition_graph import QuotientTransitionGraph, QuotientTransition
 from .rewrite_witness import RewriteWitness, WitnessVerification, verify_witness
 from .structural_invariants import TransformationSystem
 from .witness_encoding import rewrite_witness_hash, witnessed_transition_commitment

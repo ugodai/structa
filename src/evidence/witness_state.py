@@ -7,8 +7,9 @@ from __future__ import annotations
 import hashlib, sqlite3
 from pathlib import Path
 from dataclasses import dataclass
-from .encoding import raw, u
-from .anchor_store import _digest, WitnessReceipt
+from ..dag.encoding import raw, u
+from ..anchoring.anchor_store import _digest
+from ..anchoring.witness_receipts import WitnessReceipt
 
 EVENT_DOMAIN=b'DLP-WITNESS-STATE-EVENT-v1\0'
 

@@ -1,7 +1,7 @@
 """Append-only content-addressed DAG store (local filesystem reference)."""
 from pathlib import Path
 import os,tempfile,struct
-from .nodes import Node,Atom,Genesis,Operation,digest
+from .nodes import Node, Atom, Genesis, Operation, digest
 MAGIC=b'STRUCTADAG1\0'
 class StoreError(Exception):pass
 class MissingParentError(StoreError):pass

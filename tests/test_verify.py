@@ -1,6 +1,6 @@
 from pathlib import Path
 from structa import Atom, Genesis, Operation, DagStore, verify_store, CorruptStoreError
-from structa.storage import record
+from structa.dag.storage import record
 
 
 def test_full_verification_success(tmp_path):
@@ -17,8 +17,8 @@ def test_full_verification_success(tmp_path):
 
 
 def test_verifier_detects_noncanonical_integer(tmp_path):
-    from structa.nodes import digest
-    from structa.storage import record
+    from structa.dag.nodes import digest
+    from structa.dag.storage import record
     # ATOM(type="x", payload=1), but encode integer magnitude with a
     # forbidden leading zero. Recompute the digest so only canonicality fails.
     body=(b"\x01\x00\x01" + b"\x00\x00\x00\x01x" +
@@ -36,7 +36,7 @@ def test_verifier_reports_missing_parent(tmp_path):
     op=Operation.create("join",1,[a.digest,b.digest])
     # Construct a store with operation record only to simulate disk-level loss.
     op_path=s._path(op.digest); op_path.parent.mkdir(parents=True,exist_ok=True)
-    from structa.storage import record
+    from structa.dag.storage import record
     op_path.write_bytes(record(op.digest,op.parents,op.encoded))
     (s._path(a.digest)).unlink(); (s._path(b.digest)).unlink()
     report=verify_store(tmp_path)
@@ -45,7 +45,7 @@ def test_verifier_reports_missing_parent(tmp_path):
 
 
 def test_verifier_rejects_non_nfc_and_bad_map_order():
-    from structa.verify import validate_node_encoding
+    from structa.dag.verify import validate_node_encoding
     # ATOM type x, string payload encoded as decomposed e + combining acute.
     decomposed=b"\x01\x00\x01\x00\x00\x00\x01x\x05\x00\x00\x00\x03e\xcc\x81"
     try:

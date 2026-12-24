@@ -72,6 +72,11 @@ print(bob_channel.decrypt(frame))     # b'hello'
 | Path | Contents |
 |---|---|
 | `src/` | The `structa` package |
+| `src/dag/` | Provenance DAG: identity, origin, integrity and links between nodes. |
+| `src/quotient/` | Quotient and structural analysis: equivalence, operational compatibility, causality. |
+| `src/witness/` | Witnessed graph: rewrite witnesses, transition graph and invariant checks. |
+| `src/anchoring/` | Anchoring and governance: external root commitments, trust and history. |
+| `src/evidence/` | Evidence transport and recovery: authentication, exchange and replay protection. |
 | `tests/` | Test suite |
 | `benchmarks_incremental.py` | Incremental reachability benchmark |
 | `CHANGELOG.md` | Milestone notes, design rationale and stated limits |

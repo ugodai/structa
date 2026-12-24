@@ -8,8 +8,9 @@ from dataclasses import dataclass
 import hashlib
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
-from .encoding import raw, u
-from .anchor_store import _digest, WitnessReceipt, WitnessPublication, verify_witness_publication
+from ..dag.encoding import raw, u
+from ..anchoring.anchor_store import _digest
+from ..anchoring.witness_receipts import WitnessReceipt, WitnessPublication, verify_witness_publication
 
 ANNOUNCEMENT_DOMAIN = b"DLP-WITNESS-ANCHOR-ANNOUNCEMENT-v1\0"
 EVIDENCE_DOMAIN = b"DLP-WITNESS-EVIDENCE-BUNDLE-v1\0"

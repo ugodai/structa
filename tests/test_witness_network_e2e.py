@@ -6,14 +6,12 @@ these tests validate protocol composition without claiming network transport.
 from dataclasses import replace
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from structa.anchor_store import (WitnessReceipt, WITNESS_RECEIPT_DOMAIN,
-    verify_witness_publication, WitnessPublication, _digest)
-from structa.encoding import raw, u
-from structa.witness_state import WitnessStateStore, ReplayConflict
-from structa.recovery import (TrustedRecoveryCheckpoint, create_signed_recovery_snapshot,
-    verify_and_restore_snapshot)
-from structa.replication import (create_signed_delta, verify_signed_delta,
-    apply_verified_delta, plan_multi_source_recovery)
+from structa.anchoring.witness_receipts import WitnessReceipt, WITNESS_RECEIPT_DOMAIN, verify_witness_publication, WitnessPublication
+from structa.anchoring.anchor_store import _digest
+from structa.dag.encoding import raw, u
+from structa.evidence.witness_state import WitnessStateStore, ReplayConflict
+from structa.evidence.recovery import TrustedRecoveryCheckpoint, create_signed_recovery_snapshot, verify_and_restore_snapshot
+from structa.evidence.replication import create_signed_delta, verify_signed_delta, apply_verified_delta, plan_multi_source_recovery
 
 ZERO='00'*32
 

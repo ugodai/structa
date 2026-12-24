@@ -1507,3 +1507,10 @@ is `STRUCTADAG1`. All node digests change. Stores written by earlier versions ca
 be read and there is no migration tool. Other `DLP` domain tags are unchanged.
 
 Atom golden vector SHA-256: `1c949491f081de722fd127fd7b3752d38db96eeecee9685c7d6013f9cbd7cfc5`
+
+## Unreleased — subpackages
+
+Breaking: modules moved into `structa.dag`, `structa.quotient`, `structa.witness`,
+`structa.anchoring` and `structa.evidence`. `anchor_store` was split into
+`anchor_store`, `checkpoints`, `keys`, `governance` and `witness_receipts`.
+Names exported by `structa` itself and all byte formats are unchanged.

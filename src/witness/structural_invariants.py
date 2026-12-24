@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Hashable
-from .quotient_transition_graph import Partition, QuotientTransitionGraph
+from ..quotient.quotient_transition_graph import Partition, QuotientTransitionGraph
 
 @dataclass(frozen=True, slots=True)
 class TransformationSystem:

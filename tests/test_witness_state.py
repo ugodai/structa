@@ -1,8 +1,8 @@
 from dataclasses import replace
 import sqlite3, pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from structa.anchor_store import WitnessReceipt
-from structa.witness_state import WitnessStateStore, WitnessStateCorrupt, ReplayConflict
+from structa.anchoring.witness_receipts import WitnessReceipt
+from structa.evidence.witness_state import WitnessStateStore, WitnessStateCorrupt, ReplayConflict
 
 Z='00'*32
 

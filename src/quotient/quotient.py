@@ -6,7 +6,7 @@ partial operation. They do not establish properties of an unbounded model.
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Hashable, Mapping, Iterable, Any
-from .encoding import enc
+from ..dag.encoding import enc
 import hashlib
 
 @dataclass(frozen=True, slots=True)

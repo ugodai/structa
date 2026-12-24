@@ -2,9 +2,8 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Hashable
-from .quotient_transition_graph import Partition
-from .structural_invariants import (TransformationSystem, carrier,
-    is_partition_coarsening, is_partition_refinement)
+from ..quotient.quotient_transition_graph import Partition
+from .structural_invariants import TransformationSystem, carrier, is_partition_coarsening, is_partition_refinement
 
 @dataclass(frozen=True, slots=True)
 class RewriteWitness:

@@ -1,9 +1,8 @@
 from dataclasses import replace
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
-from structa.gossip import (AnchorAnnouncement, GossipBatch, ConnectivitySnapshot, create_anchor_announcement,
-    verify_announcement, reconcile_gossip, detect_partition, aggregate_evidence)
-from structa.anchor_store import WitnessReceipt
+from structa.evidence.gossip import AnchorAnnouncement, GossipBatch, ConnectivitySnapshot, create_anchor_announcement, verify_announcement, reconcile_gossip, detect_partition, aggregate_evidence
+from structa.anchoring.witness_receipts import WitnessReceipt
 
 ZERO='00'*32
 
@@ -11,8 +10,8 @@ def pub(k): return k.public_key().public_bytes(serialization.Encoding.Raw,serial
 
 def receipt(wid, key, seq=1, history='11'*32, anchor='22'*32, parent=ZERO):
     # A receipt-shaped signed statement; receipt signature is independently checked by publication verifier.
-    from structa.anchor_store import _witness_receipt_message, WITNESS_RECEIPT_DOMAIN
-    from structa.encoding import raw, u
+    from structa.anchoring.witness_receipts import _witness_receipt_message, WITNESS_RECEIPT_DOMAIN
+    from structa.dag.encoding import raw, u
     msg=(WITNESS_RECEIPT_DOMAIN+u(len(raw(wid)),32)+raw(wid)+bytes.fromhex(history)+bytes.fromhex('33'*32)+u(1,32)+u(seq,64)+bytes.fromhex('44'*32)+bytes.fromhex(parent)+bytes.fromhex(anchor))
     return WitnessReceipt(wid,history,'33'*32,1,seq,'44'*32,parent,anchor,key.sign(msg))
 

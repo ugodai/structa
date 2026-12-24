@@ -7,8 +7,9 @@ from dataclasses import dataclass
 import hashlib, json
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
-from .encoding import raw, u
-from .anchor_store import WitnessReceipt, verify_witness_publication, WitnessPublication, _digest
+from ..dag.encoding import raw, u
+from ..anchoring.witness_receipts import WitnessReceipt, verify_witness_publication, WitnessPublication
+from ..anchoring.anchor_store import _digest
 from .witness_state import WitnessStateStore, ReplayConflict, _receipt_fingerprint
 from .recovery import snapshot_commitment, _canonical_bytes
 

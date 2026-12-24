@@ -1,0 +1,126 @@
+"""Deterministic witness gossip and evidence reconciliation primitives.
+
+This module defines signed protocol messages and local reconciliation; it does
+not implement sockets, peer discovery, scheduling, or consensus.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+import hashlib
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.exceptions import InvalidSignature
+from .encoding import raw, u
+from .anchor_store import _digest, WitnessReceipt, WitnessPublication, verify_witness_publication
+
+ANNOUNCEMENT_DOMAIN = b"DLP-WITNESS-ANCHOR-ANNOUNCEMENT-v1\0"
+EVIDENCE_DOMAIN = b"DLP-WITNESS-EVIDENCE-BUNDLE-v1\0"
+
+@dataclass(frozen=True, slots=True)
+class AnchorAnnouncement:
+    witness_id: str
+    sequence: int
+    history_commitment: str
+    genesis_commitment: str
+    previous_anchor_hash: str
+    anchor_hash: str
+    signature: bytes
+
+
+def _announcement_message(witness_id, sequence, history_commitment, genesis_commitment, previous_anchor_hash, anchor_hash):
+    wid = raw(witness_id)
+    return (ANNOUNCEMENT_DOMAIN + u(len(wid), 32) + wid + u(sequence, 64) +
+            _digest(history_commitment) + _digest(genesis_commitment) +
+            _digest(previous_anchor_hash) + _digest(anchor_hash))
+
+
+def create_anchor_announcement(receipt: WitnessReceipt, private_key: Ed25519PrivateKey) -> AnchorAnnouncement:
+    if not isinstance(private_key, Ed25519PrivateKey): raise TypeError("expected Ed25519PrivateKey")
+    if not receipt.witness_id or receipt.latest_sequence < 1: raise ValueError("invalid receipt")
+    msg = _announcement_message(receipt.witness_id, receipt.latest_sequence, receipt.history_commitment,
+        receipt.genesis_commitment, receipt.previous_anchor_hash, receipt.observed_anchor_hash)
+    return AnchorAnnouncement(receipt.witness_id, receipt.latest_sequence, receipt.history_commitment,
+        receipt.genesis_commitment, receipt.previous_anchor_hash, receipt.observed_anchor_hash, private_key.sign(msg))
+
+
+def verify_announcement(message: AnchorAnnouncement, trusted_keys: dict[str, bytes]) -> bool:
+    try:
+        key = trusted_keys.get(message.witness_id)
+        if key is None or len(key) != 32 or message.sequence < 1: return False
+        Ed25519PublicKey.from_public_bytes(key).verify(message.signature, _announcement_message(
+            message.witness_id, message.sequence, message.history_commitment, message.genesis_commitment,
+            message.previous_anchor_hash, message.anchor_hash))
+        return True
+    except (ValueError, TypeError, InvalidSignature, OverflowError): return False
+
+@dataclass(frozen=True, slots=True)
+class GossipBatch:
+    announcements: tuple[AnchorAnnouncement, ...] = ()
+    receipts: tuple[WitnessReceipt, ...] = ()
+
+@dataclass(frozen=True, slots=True)
+class ReconciliationReport:
+    valid_announcements: tuple[AnchorAnnouncement, ...]
+    rejected_witnesses: tuple[str, ...]
+    divergent_sequences: tuple[int, ...]
+    parent_link_conflicts: tuple[int, ...]
+    equivocations: tuple[str, ...]
+
+
+def reconcile_gossip(batch: GossipBatch, trusted_keys: dict[str, bytes], minimum_receipts: int = 1) -> ReconciliationReport:
+    valid=[]; rejected=set(); by_witness={}; by_sequence={}; parent_conflicts=set()
+    for a in batch.announcements:
+        if not verify_announcement(a, trusted_keys): rejected.add(a.witness_id); continue
+        valid.append(a)
+        fingerprint=(a.sequence,a.history_commitment,a.anchor_hash,a.previous_anchor_hash)
+        if a.witness_id in by_witness and by_witness[a.witness_id] != fingerprint: rejected.add(a.witness_id)
+        by_witness[a.witness_id]=fingerprint
+        by_sequence.setdefault(a.sequence,set()).add((a.history_commitment,a.anchor_hash))
+    # A sequence may have only one parent hash for a given preceding sequence.
+    for seq in {a.sequence for a in valid}:
+        parents={a.previous_anchor_hash for a in valid if a.sequence==seq}
+        if len(parents)>1: parent_conflicts.add(seq)
+    publication=WitnessPublication(batch.receipts)
+    verification=verify_witness_publication(publication,trusted_keys,minimum_receipts)
+    rejected.update(verification.rejected_witnesses)
+    equivocations=set(verification.equivocations)
+    # Conflicting announcements from the same witness are equivocation even if receipts absent.
+    equivocations.update(w for w in by_witness if sum(1 for a in valid if a.witness_id==w)>1 and len({(a.sequence,a.history_commitment,a.anchor_hash) for a in valid if a.witness_id==w})>1)
+    divergent=tuple(sorted(seq for seq,values in by_sequence.items() if len(values)>1))
+    return ReconciliationReport(tuple(sorted(valid,key=lambda a:(a.sequence,a.witness_id,a.history_commitment,a.anchor_hash))),
+        tuple(sorted(rejected)),divergent,tuple(sorted(parent_conflicts)),tuple(sorted(equivocations)))
+
+@dataclass(frozen=True, slots=True)
+class ConnectivitySnapshot:
+    witness_id: str
+    configured_peers: tuple[str, ...]
+    reachable_peers: tuple[str, ...]
+
+@dataclass(frozen=True, slots=True)
+class PartitionReport:
+    isolated_witnesses: tuple[str, ...]
+    asymmetric_links: tuple[tuple[str,str], ...]
+    unreachable_pairs: tuple[tuple[str,str], ...]
+
+
+def detect_partition(snapshots: tuple[ConnectivitySnapshot, ...]) -> PartitionReport:
+    known={s.witness_id for s in snapshots}; reach={s.witness_id:set(s.reachable_peers) for s in snapshots}
+    isolated=tuple(sorted(w for w,peers in reach.items() if not (peers & known)))
+    asym=set(); unreachable=set()
+    for s in snapshots:
+        for peer in s.configured_peers:
+            if peer not in known: continue
+            if peer not in reach[s.witness_id]: unreachable.add(tuple(sorted((s.witness_id,peer))))
+            elif s.witness_id not in reach.get(peer,set()): asym.add((s.witness_id,peer))
+    return PartitionReport(isolated,tuple(sorted(asym)),tuple(sorted(unreachable)))
+
+@dataclass(frozen=True, slots=True)
+class EvidenceBundle:
+    announcement_hashes: tuple[str, ...]
+    receipt_fingerprints: tuple[str, ...]
+    bundle_hash: str
+
+
+def aggregate_evidence(batch: GossipBatch) -> EvidenceBundle:
+    ah=sorted({hashlib.sha256(_announcement_message(a.witness_id,a.sequence,a.history_commitment,a.genesis_commitment,a.previous_anchor_hash,a.anchor_hash)+a.signature).hexdigest() for a in batch.announcements})
+    rh=sorted({hashlib.sha256(EVIDENCE_DOMAIN+raw(r.witness_id)+_digest(r.history_commitment)+u(r.latest_sequence,64)+_digest(r.observed_anchor_hash)+r.signature).hexdigest() for r in batch.receipts})
+    payload=EVIDENCE_DOMAIN+u(len(ah),32)+b''.join(_digest(x) for x in ah)+u(len(rh),32)+b''.join(_digest(x) for x in rh)
+    return EvidenceBundle(tuple(ah),tuple(rh),hashlib.sha256(payload).hexdigest())

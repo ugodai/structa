@@ -1592,3 +1592,8 @@ Invalid or unknown evidence is dropped and counted (`invalid_receipts`,
 `invalid_evidence`); it no longer disqualifies a witness that also has a valid
 receipt, or fails a publication that still meets its threshold. Replication and
 verified restore still refuse any invalid receipt, because they store them all.
+
+## Unreleased — quotient.gate
+
+Breaking: `structa.quotient.quotient` is now `structa.quotient.gate`.
+Names exported by `structa` are unchanged.

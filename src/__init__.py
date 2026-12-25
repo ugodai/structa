@@ -4,7 +4,7 @@ from .dag.verify import VerificationReport, verify_store, validate_node_encoding
 from .dag.provenance import ProvenanceRecord, ProvenanceArchive, ProvenanceAudit, audit_provenance
 from .dag.information_loss import History, NonRecoverabilityWitness, construct_witness, minimum_state_bits
 from .dag.sufficiency import SufficiencyReport, minimal_sufficient_fields, query_equivalent
-from .quotient.quotient import QuotientAudit, ProvenanceQuotientAudit, audit_partial_operation, audit_provenance_quotient, quotient_commitment
+from .quotient.gate import QuotientAudit, ProvenanceQuotientAudit, audit_partial_operation, audit_provenance_quotient, quotient_commitment
 from .quotient.composition import CompositionAudit, audit_composition
 from .quotient.compositional_law import QuotientCompositionReport, audit_quotient_composition
 from .quotient.interface_stability import InterfaceStabilityReport, audit_interface_stability

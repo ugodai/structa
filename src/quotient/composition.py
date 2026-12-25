@@ -7,7 +7,7 @@ not a universal result for arbitrary distributed systems.
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Hashable, Iterable, Mapping
-from .quotient import audit_partial_operation, audit_provenance_quotient
+from .gate import audit_partial_operation, audit_provenance_quotient
 
 @dataclass(frozen=True, slots=True)
 class CompositionAudit:

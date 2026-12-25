@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Hashable, Iterable, Mapping
-from .quotient import audit_partial_operation, audit_provenance_quotient
+from .gate import audit_partial_operation, audit_provenance_quotient
 
 class CausalContract(str, Enum):
     """STRICT: class members must have identical edges and reachability.

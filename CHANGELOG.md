@@ -1531,3 +1531,13 @@ Do not use it to protect real data.
 ### License
 
 NFRF License 0.1.
+
+## Unreleased — scalability
+
+The audit uses worklist congruence closure and per-class checks instead of
+enumerating quadruples. Verdicts and classes are unchanged. Replay limits rise
+from 48 elements and 4 tables to 20000 and 64, set per `QuotientPolicy`.
+`decide_minimal_quotient` returns only classes and verdict.
+
+Behaviour change: above 64 elements violation lists hold at most 100
+counterexamples per kind, and `definedness_violations` no longer repeats entries.

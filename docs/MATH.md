@@ -147,4 +147,8 @@ composition may descend to the quotient even when $f$ or $g$ does not.
 -   `audit_interface_stability` computes closure only under $E_0$,
     without operational closure; this is a different, stronger property
     than admissibility of $\theta$.
--   A full audit has a cost on the order of $n^4$ per table.
+-   The verdict is computed by worklist congruence closure and per-class checks
+    in near-linear time in the carrier, table rows and edges. Full violation
+    lists (up to 64 elements) and the report's lists of merged pairs are larger:
+    the latter are quadratic in class size. Reachability violations use one bit
+    mask per element, quadratic in the carrier in the worst case.

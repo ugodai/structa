@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Hashable, Iterable, Mapping
 from .gate import audit_partial_operation, audit_provenance_quotient
+from .relations import reachability_violations, merged_pairs
 
 @dataclass(frozen=True, slots=True)
 class CompositionAudit:
@@ -28,17 +29,6 @@ class CompositionAudit:
         return (self.local_operation_compatible and self.composed_operation_compatible
                 and self.query_preserved and self.direct_causality_preserved
                 and self.causal_reachability_preserved)
-
-
-def _reachability(carrier: tuple[Hashable, ...], edges: set[tuple[Hashable, Hashable]]):
-    reach = {(a,b) for a,b in edges}
-    changed = True
-    while changed:
-        changed = False
-        add = {(a,d) for a,b in reach for c,d in reach if b == c} - reach
-        if add:
-            reach |= add; changed = True
-    return reach
 
 
 def audit_composition(
@@ -77,15 +67,7 @@ def audit_composition(
 
     # Compare reachability for every pair of representatives in equivalent
     # endpoint classes. A quotient may stitch two paths at a merged class.
-    reach=_reachability(xs, all_edges)
-    reach_violations=[]
-    for a in xs:
-        for ap in xs:
-            if classes[a] != classes[ap]: continue
-            for b in xs:
-                for bp in xs:
-                    if classes[b] == classes[bp] and ((a,b) in reach) != ((ap,bp) in reach):
-                        reach_violations.append((a,b,ap,bp,'causal reachability changes within quotient classes'))
+    reach_violations=reachability_violations(xs, classes, all_edges, 'causal reachability changes within quotient classes')
     return CompositionAudit(
         not local_errors, composed.compatible, direct.query_preserved,
         direct.causal_relation_preserved, not reach_violations, tuple(local_errors),

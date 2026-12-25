@@ -183,10 +183,9 @@ class IncrementalMGQ:
             raise AssertionError('incremental causal reachability diverged from full closure')
         self._reachability_edges=set(edges)
         # Assert persistent DSU and independent full recomputation agree.
-        for a in all_nodes:
-            for b in all_nodes:
-                if (self._find(a)==self._find(b)) != (report.classes[a]==report.classes[b]):
-                    raise AssertionError('persistent DSU diverged from full MGQ oracle')
+        pairs={(self._find(a),report.classes[a]) for a in all_nodes}
+        if not len(pairs)==len({r for r,_ in pairs})==len({c for _,c in pairs}):
+            raise AssertionError('persistent DSU diverged from full MGQ oracle')
         merges=set(report.generated_merges)
         removed=tuple(sorted(old_merges-merges,key=repr))
         added=tuple(sorted(merges-old_merges,key=repr))

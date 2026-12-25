@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Hashable, Iterable, Mapping
 from .gate import audit_partial_operation, audit_provenance_quotient
+from .relations import reachability_violations, merged_pairs
 
 @dataclass(frozen=True, slots=True)
 class InterfaceStabilityReport:
@@ -51,25 +52,11 @@ def _closure(carrier, local_partitions):
     roots={x:find(x) for x in carrier}
     root_ids={r:i for i,r in enumerate(dict.fromkeys(roots.values()))}
     classes={x:root_ids[roots[x]] for x in carrier}
-    generated=[]; emergent=[]
-    xs=tuple(carrier)
-    for i,a in enumerate(xs):
-        for b in xs[i+1:]:
-            if classes[a] == classes[b]:
-                pair=(a,b); generated.append(pair)
-                # Emergent if no single local partition identified this pair.
-                if not any(a in p and b in p and p[a] == p[b] for p in local_partitions.values()):
-                    emergent.append(pair)
-    return classes,tuple(generated),tuple(emergent)
-
-
-def _reachability(carrier, edges):
-    reach=set(edges)
-    changed=True
-    while changed:
-        added={(a,d) for a,b in reach for c,d in reach if b==c}-reach
-        changed=bool(added); reach |= added
-    return reach
+    generated=merged_pairs(tuple(carrier),classes)
+    # Emergent if no single local partition identified this pair.
+    emergent=[(a,b) for a,b in generated
+              if not any(a in p and b in p and p[a] == p[b] for p in local_partitions.values())]
+    return classes,generated,tuple(emergent)
 
 
 def audit_interface_stability(
@@ -101,14 +88,7 @@ def audit_interface_stability(
             op_viol.extend((name,'result',v) for v in r.result_violations)
     edges=set(causal_edges)
     p=audit_provenance_quotient(xs,classes,observations,query_fields,edges)
-    reach=_reachability(xs,edges); rv=[]
-    for a in xs:
-        for ap in xs:
-            if classes[a] != classes[ap]: continue
-            for b in xs:
-                for bp in xs:
-                    if classes[b] == classes[bp] and ((a,b) in reach) != ((ap,bp) in reach):
-                        rv.append((a,b,ap,bp,'reachability changes under interface closure'))
+    rv=reachability_violations(xs, classes, edges, 'reachability changes under interface closure')
     return InterfaceStabilityReport(classes,merges,emergent,not op_viol,
         p.query_preserved,p.causal_relation_preserved,not rv,tuple(op_viol),
         p.query_violations,p.causal_violations,tuple(rv))

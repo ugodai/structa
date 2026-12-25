@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Hashable, Mapping, Iterable, Any
 from ..dag.encoding import enc
+from .relations import MAX_WITNESSES, EXHAUSTIVE_CARRIER, groups, operation_violations, edge_violations
 import hashlib
 
 @dataclass(frozen=True, slots=True)
@@ -36,19 +37,8 @@ def audit_partial_operation(carrier: Iterable[Hashable], classes: Mapping[Hashab
     for (a,b),r in operation.items():
         if a not in classes or b not in classes or (r is not None and r not in classes):
             raise ValueError('operation table contains element outside carrier')
-    defined=[]; results=[]
-    for a in xs:
-        for ap in xs:
-            if classes[a] != classes[ap]: continue
-            for b in xs:
-                for bp in xs:
-                    if classes[b] != classes[bp]: continue
-                    r=operation.get((a,b)); rp=operation.get((ap,bp))
-                    if (r is None) != (rp is None):
-                        defined.append((a,b,ap,bp))
-                    elif r is not None and classes[r] != classes[rp]:
-                        results.append((a,b,ap,bp))
-    return QuotientAudit(not defined and not results,tuple(defined),tuple(results))
+    defined,results=operation_violations(xs,classes,operation)
+    return QuotientAudit(not defined and not results,defined,results)
 
 
 def audit_provenance_quotient(carrier: Iterable[Hashable], classes: Mapping[Hashable, Hashable],
@@ -67,24 +57,23 @@ def audit_provenance_quotient(carrier: Iterable[Hashable], classes: Mapping[Hash
         raise ValueError('classes and observations must cover the carrier exactly')
     for a,b in edges:
         if a not in classes or b not in classes: raise ValueError('causal edge outside carrier')
-    qv=[]; cv=[]
-    for i,a in enumerate(xs):
-        for b in xs[i+1:]:
-            if classes[a] != classes[b]: continue
-            for field in q:
-                if field not in observations[a] or field not in observations[b]:
-                    raise ValueError(f'missing query field {field!r}')
-                if enc(observations[a][field]) != enc(observations[b][field]):
-                    qv.append((a,b,field))
-    for a in xs:
-        for ap in xs:
-            if classes[a] != classes[ap]: continue
-            for b in xs:
-                for bp in xs:
-                    if classes[b] != classes[bp]: continue
-                    if ((a,b) in edges) != ((ap,bp) in edges):
-                        cv.append((a,b,ap,bp,'edge-presence changes within quotient classes'))
-    return ProvenanceQuotientAudit(not qv,not cv,tuple(qv),tuple(cv))
+    qv=[]
+    for members in groups(xs,classes).values():
+        if len(members)<2: continue
+        for field in q:
+            if any(field not in observations[x] for x in members):
+                raise ValueError(f'missing query field {field!r}')
+    encoded={x:tuple(enc(observations[x][f]) if f in observations[x] else None for f in q) for x in xs}
+    split=[m for m in groups(xs,classes).values() if len({encoded[x] for x in m})>1]
+    if split and len(xs)<=EXHAUSTIVE_CARRIER:
+        qv=[(a,b,field) for i,a in enumerate(xs) for b in xs[i+1:] if classes[a]==classes[b]
+            for n,field in enumerate(q) if encoded[a][n]!=encoded[b][n]]
+    else:
+        for members in split[:MAX_WITNESSES]:
+            a=members[0]; b=next(x for x in members if encoded[x]!=encoded[a])
+            qv.append((a,b,q[next(n for n in range(len(q)) if encoded[a][n]!=encoded[b][n])]))
+    cv=edge_violations(xs,classes,edges,'edge-presence changes within quotient classes')
+    return ProvenanceQuotientAudit(not qv,not cv,tuple(qv),cv)
 
 
 def quotient_commitment(classes: Mapping[Hashable, Hashable], query_fields: Iterable[str],

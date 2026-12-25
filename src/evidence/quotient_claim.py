@@ -9,12 +9,12 @@ import hashlib
 from dataclasses import dataclass
 from typing import Callable, Mapping
 from ..dag.encoding import CanonicalEncodingError, u
-from ..quotient.minimal_quotient import CausalContract, audit_minimal_quotient
+from ..quotient.minimal_quotient import CausalContract, decide_minimal_quotient
 
 MAGIC = b'STRUCTA-QUOTIENT-CLAIM\0\x01'
-# the audit is O(n^4) per operation table, so a receiver bounds what it replays
-MAX_CARRIER = 48
-MAX_TABLES = 4
+# default replay bounds; a receiver may set its own in QuotientPolicy
+MAX_CARRIER = 20_000
+MAX_TABLES = 64
 
 @dataclass(frozen=True, slots=True)
 class QuotientClaim:
@@ -31,6 +31,8 @@ class QuotientPolicy:
     # operation codes the merge must respect; tables come from the bundled DAG, not the sender
     operations: tuple[str, ...] = ()
     causal_contract: CausalContract = CausalContract.STRICT
+    max_carrier: int = MAX_CARRIER
+    max_tables: int = MAX_TABLES
 
     def __post_init__(self):
         object.__setattr__(self, 'causal_contract', CausalContract(self.causal_contract))
@@ -116,7 +118,7 @@ def check_quotient_claim(claim: QuotientClaim, snapshot, labels: set[bytes], nod
                          parents: dict[bytes, tuple], policy: QuotientPolicy) -> tuple[str, ...]:
     """Return errors; empty means the graph's merges follow from the claim and policy."""
     names = {name for name, _ in claim.operation_tables} | set(policy.operations)
-    if len(labels) > MAX_CARRIER or len(names) > MAX_TABLES:
+    if len(labels) > policy.max_carrier or len(names) > policy.max_tables:
         return ('quotient claim too large to replay',)
     carrier = tuple(sorted(d.hex() for d in labels))
     observations = {x: dict(policy.observe(nodes[bytes.fromhex(x)])) for x in carrier}
@@ -133,12 +135,12 @@ def check_quotient_claim(claim: QuotientClaim, snapshot, labels: set[bytes], nod
               for name, rows in claim.operation_tables}
     for code in policy.operations:
         tables[code] = _operation_table(code, labels, nodes, parents)
-    report = audit_minimal_quotient(carrier, partitions, tables, observations,
+    labelled, feasible = decide_minimal_quotient(carrier, partitions, tables, observations,
                                     policy.query_fields, _causal_edges(labels, parents),
                                     policy.causal_contract)
-    if not report.feasible: return ('quotient is not admissible under receiver policy',)
+    if not feasible: return ('quotient is not admissible under receiver policy',)
     classes = {}
-    for element, label in report.classes.items(): classes.setdefault(label, set()).add(element)
+    for element, label in labelled.items(): classes.setdefault(label, set()).add(element)
     computed = {frozenset(c) for c in classes.values()}
     discrete = {frozenset((x,)) for x in carrier}
     shapes = {v.vertex_id: {frozenset(b) for b in v.partition} for v in snapshot.vertices}

@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Hashable, Iterable, Mapping
 from .gate import audit_partial_operation, audit_provenance_quotient
+from .relations import (congruence_closure, merged_pairs, operation_violations,
+    reachability_violations, is_acyclic, _successors, _components)
 
 class CausalContract(str, Enum):
     """STRICT: class members must have identical edges and reachability.
@@ -37,11 +39,14 @@ class MinimalQuotientReport:
 
 
 def _reachability(xs, edges):
-    reach=set(edges)
-    changed=True
-    while changed:
-        added={(a,d) for a,b in reach for c,d in reach if b==c}-reach
-        changed=bool(added); reach |= added
+    """All (a, b) joined by a path of one or more edges."""
+    successors=_successors(edges); reach=set()
+    for a in successors:
+        seen=set(); pending=list(successors[a])
+        while pending:
+            b=pending.pop()
+            if b not in seen: seen.add(b); pending.extend(successors.get(b,()))
+        reach.update((a,b) for b in seen)
     return reach
 
 
@@ -65,70 +70,32 @@ def audit_minimal_quotient(
     xs=tuple(carrier)
     if len(set(xs)) != len(xs): raise ValueError('carrier elements must be unique')
     if set(observations) != set(xs): raise ValueError('observations must cover carrier')
-    order={x:i for i,x in enumerate(xs)}; parent={x:x for x in xs}
-    def find(x):
-        while parent[x] != x:
-            parent[x]=parent[parent[x]]; x=parent[x]
-        return x
-    def union(a,b):
-        ra,rb=find(a),find(b)
-        if ra==rb: return False
-        if order[ra] > order[rb]: ra,rb=rb,ra
-        parent[rb]=ra; return True
+    carrier_set=set(xs)
+    seeds=[]
     for name, part in local_partitions.items():
-        if not set(part).issubset(parent): raise ValueError(f'partition {name!r} contains element outside carrier')
-        groups={}
-        for x,label in part.items(): groups.setdefault(label,[]).append(x)
-        for members in groups.values():
-            for x in members[1:]: union(members[0],x)
-    mandatory={x:find(x) for x in xs}
-    mandatory_pairs=tuple((a,b) for i,a in enumerate(xs) for b in xs[i+1:] if mandatory[a]==mandatory[b])
-    definedness=[]
-    changed=True
-    while changed:
-        changed=False
-        classes={x:find(x) for x in xs}
-        for name, table in operation_tables.items():
-            # Validate all table keys/results and distinguish undefined from absent.
-            for (a,b),r in table.items():
-                if a not in parent or b not in parent or (r is not None and r not in parent):
-                    raise ValueError(f'operation {name!r} contains element outside carrier')
-            for a in xs:
-                for ap in xs:
-                    if classes[a] != classes[ap]: continue
-                    for b in xs:
-                        for bp in xs:
-                            if classes[b] != classes[bp]: continue
-                            r=table.get((a,b)); rp=table.get((ap,bp))
-                            if (r is None) != (rp is None):
-                                definedness.append((name,a,b,ap,bp))
-                            elif r is not None and find(r) != find(rp):
-                                changed |= union(r,rp)
-    # Rebuild stable compact class labels in carrier order.
-    root_ids={}; classes={}
-    for x in xs:
-        root=find(x)
-        if root not in root_ids: root_ids[root]=len(root_ids)
-        classes[x]=root_ids[root]
-    all_merges=tuple((a,b) for i,a in enumerate(xs) for b in xs[i+1:] if classes[a]==classes[b])
-    extra=tuple(p for p in all_merges if p not in set(mandatory_pairs))
-    op_reports=[audit_partial_operation(xs,classes,t) for t in operation_tables.values()]
-    op_ok=not definedness and all(r.compatible for r in op_reports)
-    # Flatten final audit evidence.
-    defv=tuple(definedness)+tuple(v for r in op_reports for v in r.definedness_violations)
-    resv=tuple(v for r in op_reports for v in r.result_violations)
+        if not set(part).issubset(carrier_set): raise ValueError(f'partition {name!r} contains element outside carrier')
+        first={}
+        for x,label in part.items(): seeds.append((first.setdefault(label,x),x))
+    for name, table in operation_tables.items():
+        for (a,b),r in table.items():
+            if a not in carrier_set or b not in carrier_set or (r is not None and r not in carrier_set):
+                raise ValueError(f'operation {name!r} contains element outside carrier')
+    mandatory=congruence_closure(xs,seeds,())
+    classes=congruence_closure(xs,seeds,tuple(operation_tables.values()))
+    all_merges=merged_pairs(xs,classes)
+    extra=tuple(p for p in all_merges if mandatory[p[0]]!=mandatory[p[1]])
+    # results of a closed equivalence agree, so only definedness can still fail
+    named=[]; defv=[]; resv=[]
+    for name,table in operation_tables.items():
+        defined,results=operation_violations(xs,classes,table)
+        named.extend((name,*v) for v in defined); defv.extend(defined); resv.extend(results)
+    op_ok=not defv and not resv
+    defv=tuple(named)+tuple(defv); resv=tuple(resv)
     edges=set(causal_edges)
     p=audit_provenance_quotient(xs,classes,observations,query_fields,edges)
-    reach=_reachability(xs,edges); rv=[]
-    for a in xs:
-        for ap in xs:
-            if classes[a]!=classes[ap]: continue
-            for b in xs:
-                for bp in xs:
-                    if classes[b]==classes[bp] and ((a,b) in reach)!=((ap,bp) in reach):
-                        rv.append((a,b,ap,bp,'reachability changes under quotient'))
-    class_reach=_reachability(classes, {(classes[a],classes[b]) for a,b in edges})
-    acyclic=not any(a==b for a,b in class_reach)
+    rv=reachability_violations(xs,classes,edges,'reachability changes under quotient')
+    ids=tuple(dict.fromkeys(classes.values()))
+    acyclic=is_acyclic(ids,{(classes[a],classes[b]) for a,b in edges})
     if causal_contract is CausalContract.STRICT:
         causal_ok=p.causal_relation_preserved and not rv
     else:
@@ -136,4 +103,24 @@ def audit_minimal_quotient(
     feasible=op_ok and p.query_preserved and causal_ok
     return MinimalQuotientReport(classes,all_merges,extra,op_ok,p.query_preserved,
         p.causal_relation_preserved,not rv,feasible,p.query_violations,p.causal_violations,
-        tuple(rv),defv,resv,causal_contract,acyclic)
+        rv,defv,resv,causal_contract,acyclic)
+
+
+def decide_minimal_quotient(carrier, local_partitions, operation_tables, observations,
+                            query_fields, causal_edges, causal_contract=CausalContract.STRICT):
+    """(classes, feasible) without the report's merge lists, which are quadratic
+    in class size. Use this when only the verdict is needed."""
+    contract=CausalContract(causal_contract); xs=tuple(carrier)
+    seeds=[]
+    for part in local_partitions.values():
+        first={}
+        for x,label in part.items(): seeds.append((first.setdefault(label,x),x))
+    classes=congruence_closure(xs,seeds,tuple(operation_tables.values()))
+    edges=set(causal_edges)
+    ok=all(not any(operation_violations(xs,classes,t)) for t in operation_tables.values())
+    p=audit_provenance_quotient(xs,classes,observations,query_fields,edges)
+    if contract is CausalContract.STRICT:
+        causal_ok=p.causal_relation_preserved
+    else:
+        causal_ok=is_acyclic(tuple(dict.fromkeys(classes.values())),{(classes[a],classes[b]) for a,b in edges})
+    return classes, ok and p.query_preserved and causal_ok

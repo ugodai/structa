@@ -40,14 +40,16 @@ def infer_operation(before: Partition, after: Partition) -> str:
 def _affected_by_partition_rewrite(before: Partition, after: Partition, operation: str) -> set[Hashable]:
     if operation == "merge":
         result=set()
+        source={x:i for i, block in enumerate(before) for x in block}
         for target_block in after:
-            if len({i for i, source_block in enumerate(before) if set(source_block) & set(target_block)}) > 1:
+            if len({source[x] for x in target_block if x in source}) > 1:
                 result.update(target_block)
         return result
     if operation == "split":
         result=set()
+        target={x:i for i, block in enumerate(after) for x in block}
         for source_block in before:
-            if len({i for i, target_block in enumerate(after) if set(target_block) & set(source_block)}) > 1:
+            if len({target[x] for x in source_block if x in target}) > 1:
                 result.update(source_block)
         return result
     return set()

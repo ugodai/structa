@@ -1541,3 +1541,10 @@ from 48 elements and 4 tables to 20000 and 64, set per `QuotientPolicy`.
 
 Behaviour change: above 64 elements violation lists hold at most 100
 counterexamples per kind, and `definedness_violations` no longer repeats entries.
+
+## Unreleased — differential tests
+
+Adds property-based tests (Hypothesis, new test dependency) comparing a naive
+fixed point with the worklist and incremental union-find on random partial
+tables and graphs with cycles and self-loops, plus exhaustive five-element
+checks. `STRUCTA_EXAMPLES` sets a deeper run.

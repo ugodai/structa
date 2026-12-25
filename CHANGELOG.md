@@ -1604,3 +1604,12 @@ Breaking: empty blocks, repeated elements and overlapping blocks are refused
 (`InvalidPartition`). Reordering blocks or elements is `identity`, no longer
 `merge`, so a stored witness that labelled a reordering `merge` now fails.
 Snapshots with two vertices for the same partition are refused.
+
+## Unreleased — forged graph receipts are dropped
+
+Behaviour change: in `verify_graph_receipts` an invalid or unknown receipt is
+counted in `invalid_receipts` and no longer disqualifies a witness that also has
+a valid one, or fails a result that meets its threshold. A validly signed receipt
+for another graph or sequence still fails. Evidence bundles may hold several
+receipts per witness ID. Docstrings of `audit_composition` and
+`audit_interface_stability` now describe what the code does.

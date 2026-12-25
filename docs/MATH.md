@@ -144,9 +144,6 @@ composition may descend to the quotient even when $f$ or $g$ does not.
 
 ## 9. Where the Code Is Weaker Than the Model
 
--   `audit_composition`: the docstring promises table merging and
-    rejection of conflicts, but the code checks the local and
-    cross-boundary tables separately.
 -   `audit_interface_stability` computes closure only under $E_0$,
     without operational closure; this is a different, stronger property
     than admissibility of $\theta$.

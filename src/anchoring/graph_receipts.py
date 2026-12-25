@@ -32,6 +32,8 @@ class GraphReceiptVerification:
     rejected_witnesses: tuple[str, ...]
     conflicting_witnesses: tuple[str, ...]
     errors: tuple[str, ...]
+    # receipts dropped for an unknown witness or bad signature; evidence of nothing
+    invalid_receipts: int = 0
 
 def _text(s):
     data = s.encode('utf-8')
@@ -55,25 +57,28 @@ def verify_graph_receipts(checkpoint: AnchorCheckpoint, receipts: tuple[GraphRec
     if minimum_witnesses < 1 or not verify_anchor_checkpoint(checkpoint):
         return GraphReceiptVerification(False, (), (), (), ('invalid threshold or checkpoint',))
     expected = (checkpoint.record_hash, checkpoint.graph_root, checkpoint.snapshot_hash)
-    accepted, rejected, conflicting = set(), set(), set()
+    accepted, unrelated, conflicting, invalid_ids = set(), set(), set(), set()
+    invalid = 0
     for r in receipts:
         try:
             Ed25519PublicKey.from_public_bytes(trusted_witness_keys[r.witness_id]).verify(r.signature, _message(r))
         except (KeyError, ValueError, InvalidSignature):
-            rejected.add(r.witness_id); continue
+            invalid += 1; invalid_ids.add(r.witness_id); continue
         if (r.graph_id, r.sequence) != (checkpoint.graph_id, checkpoint.sequence):
-            rejected.add(r.witness_id)
+            unrelated.add(r.witness_id)
         elif (r.record_hash, r.graph_root, r.snapshot_hash) != expected:
             conflicting.add(r.witness_id)
         else:
             accepted.add(r.witness_id)
-    accepted -= conflicting | rejected
+    # an ID is rejected for a signed but unrelated receipt, or for having nothing validly signed
+    rejected = unrelated | (invalid_ids - accepted - conflicting)
+    accepted -= conflicting | unrelated
     errors = []
-    if rejected: errors.append('invalid or unrelated receipt')
+    if unrelated: errors.append('unrelated receipt')
     if conflicting: errors.append('witness signed a different root for this sequence')
     if len(accepted) < minimum_witnesses: errors.append('witness threshold not met')
     return GraphReceiptVerification(not errors, tuple(sorted(accepted)), tuple(sorted(rejected)),
-                                    tuple(sorted(conflicting)), tuple(errors))
+                                    tuple(sorted(conflicting)), tuple(errors), invalid)
 
 def encode_graph_receipt(r: GraphReceipt) -> bytes:
     if len(r.signature) != 64: raise CanonicalEncodingError('signature must be 64 bytes')

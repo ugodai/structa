@@ -47,3 +47,22 @@ def test_witness_refuses_untrusted_checkpoint():
 def test_gossip_reports_unmet_threshold(minimum):
     report = reconcile_gossip(GossipBatch(), {}, minimum)
     assert not report.ok and report.errors
+
+@pytest.mark.parametrize('forged_first', [False, True])
+def test_forged_copy_does_not_disqualify_an_honest_witness(env, forged_first):
+    receipt, keys = env; c = checkpoint('aa' * 32); good = receipt('w1')
+    forged = replace(good, graph_root='bb' * 32)
+    order = (forged, good) if forged_first else (good, forged)
+    result = verify_graph_receipts(c, order, keys, 1)
+    assert result.valid and result.accepted_witnesses == ('w1',) and result.invalid_receipts == 1
+    assert not result.rejected_witnesses and not result.conflicting_witnesses
+
+def test_signed_but_unrelated_receipt_still_fails(env):
+    receipt, keys = env
+    other = receipt('w1', 'bb' * 32)
+    result = verify_graph_receipts(replace_sequence(), (other,), keys, 1)
+    assert not result.valid and result.rejected_witnesses == ('w1',) and 'unrelated receipt' in result.errors
+
+def replace_sequence():
+    h = anchor_record_hash('g', 2, 'aa' * 32, 'aa' * 32, ZERO_HASH)
+    return create_anchor_checkpoint(AnchorRecord('g', 2, 'aa' * 32, 'aa' * 32, ZERO_HASH, h))

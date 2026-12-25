@@ -33,6 +33,7 @@ class BundleVerification:
     quotient_checked: bool = False
     # which contract the replay applied; None when nothing was replayed
     causal_contract: CausalContract | None = None
+    invalid_receipts: int = 0  # dropped; they neither count nor disqualify
 
 def _labels(snapshot: GraphSnapshot) -> set[bytes]:
     partitions = [v.partition for v in snapshot.vertices]
@@ -69,7 +70,7 @@ def build_evidence_bundle(store, snapshot: GraphSnapshot, manifest: IntegrityMan
     digests = sorted(_closure(_labels(snapshot), store.parents_of))
     data = _encode(encode_graph_snapshot(snapshot), encode_integrity_manifest(manifest),
         cp.encode_signed_anchor_checkpoint(signed), b'' if claim is None else encode_quotient_claim(claim),
-        [encode_graph_receipt(r) for r in sorted(receipts, key=lambda r: r.witness_id)],
+        [raw for _, raw in sorted({(r.witness_id, encode_graph_receipt(r)) for r in receipts})],
         [store.get_encoded(d) for d in digests])
     if len(data) > MAX_BUNDLE_SIZE: raise ValueError('bundle exceeds one link message')
     return data
@@ -108,8 +109,8 @@ def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
         if (c.graph_root, c.snapshot_hash) != (manifest.graph_root, manifest.snapshot_hash):
             return fail('checkpoint is for another graph')
         receipts = tuple(map(decode_graph_receipt, raw_receipts))
-        ids = [r.witness_id for r in receipts]
-        if ids != sorted(set(ids)): return fail('receipts not unique and ordered')
+        order = [(r.witness_id, raw) for r, raw in zip(receipts, raw_receipts)]
+        if order != sorted(set(order)): return fail('receipts not unique and ordered')
         attested = verify_graph_receipts(c, receipts, trusted_witness_keys, minimum_witnesses)
         if not attested.valid: return fail(*attested.errors)
         parents = {}
@@ -133,4 +134,5 @@ def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
     except (ValueError, TypeError, IndexError, OverflowError, RecursionError) as e:
         return fail(f'malformed bundle: {e}')
     return BundleVerification(True, (), tuple(raw_nodes), snapshot, c, quotient_policy is not None,
-        None if quotient_policy is None else quotient_policy.causal_contract)
+        None if quotient_policy is None else quotient_policy.causal_contract,
+        attested.invalid_receipts)

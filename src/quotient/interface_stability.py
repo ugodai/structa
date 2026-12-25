@@ -82,6 +82,9 @@ def audit_interface_stability(
 ) -> InterfaceStabilityReport:
     """Generate the least equivalence containing all local partitions, then audit it.
 
+    The closure uses the local partitions only: merges that operations would force
+    are reported as violations, not added. ``stable`` is therefore stronger than
+    admissibility of the operational closure in ``audit_minimal_quotient``.
     Each operation table is an independent operation signature. Causal edges are
     checked both as a direct relation and via transitive reachability. All claims
     are relative to the explicitly supplied finite carrier and contracts.

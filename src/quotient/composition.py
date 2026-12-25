@@ -53,8 +53,10 @@ def audit_composition(
 ) -> CompositionAudit:
     """Audit fragments and their composition over one explicitly shared carrier.
 
-    Each local operation table is checked independently. The composed table is
-    their union plus cross-boundary entries. Conflicting definitions are rejected.
+    Every table, including the cross-boundary one, is a separate operation and
+    must be a congruence on the shared carrier. Tables are never merged, so two
+    of them may give different results for the same pair without conflict.
+    ``composed_operation_compatible`` refers to the cross-boundary table alone.
     Causality is checked both as a direct edge relation and as transitive reachability;
     the latter catches paths spuriously stitched together by quotient classes.
     """
@@ -66,8 +68,7 @@ def audit_composition(
     for name, table in local_operations.items():
         report=audit_partial_operation(xs, classes, table)
         if not report.compatible: local_errors.append(name)
-    # Distinct operations must each descend to the quotient. A newly introduced
-    # cross-boundary operation is checked over the whole composed carrier too.
+    # The cross-boundary operation is checked over the whole composed carrier.
     composed=audit_partial_operation(xs, classes, cross_boundary_operations)
 
     local_edges=set(local_causal_edges); cross_edges=set(cross_boundary_causal_edges)

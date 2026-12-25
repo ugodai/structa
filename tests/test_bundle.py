@@ -1,6 +1,7 @@
 import runpy
 from pathlib import Path
 import pytest
+from dataclasses import replace
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from structa import *
 from structa.evidence import bundle as B
@@ -182,3 +183,13 @@ def test_bundle_accepts_factorisation_only_when_chosen(tmp_path):
 
 def test_unknown_contract_is_refused():
     with pytest.raises(ValueError): QuotientPolicy(kind, (), causal_contract='loose')
+
+def test_bundle_survives_a_forged_receipt_copy(env):
+    from structa.anchoring.graph_receipts import decode_graph_receipt, encode_graph_receipt
+    data, trust, keys = env
+    *head, receipts, nodes = B._split(data)
+    good = decode_graph_receipt(receipts[0])
+    forged = encode_graph_receipt(replace(good, signature=b'\0' * 64))
+    changed = B._encode(*head, sorted([*receipts, forged], key=lambda r: (decode_graph_receipt(r).witness_id, r)), nodes)
+    result = verify_evidence_bundle(changed, trust, keys, 2, POLICY)
+    assert result.valid and result.invalid_receipts == 1

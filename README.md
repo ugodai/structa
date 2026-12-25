@@ -78,7 +78,7 @@ print(bob_channel.decrypt(frame))     # b'hello'
 
 | Path | Contents |
 |---|---|
-| [`src/`]() | The `structa` package |
+| [`src/`](src/) | The `structa` package |
 | [`src/dag/`](src/dag/) | Provenance DAG: identity, origin, integrity and links between nodes. |
 | [`src/quotient/`](src/quotient/) | Quotient and structural analysis: equivalence, operational compatibility, causality. |
 | [`src/witness/`](src/witness/) | Witnessed graph: rewrite witnesses, transition graph and invariant checks. |

@@ -113,3 +113,10 @@ python -m pytest -q
 - SPCP has no automated rekey, network transport or denial-of-service protection, and peer IDs are sent in clear text.
 
 See [CHANGELOG.md](CHANGELOG.md) for the scope and trust boundaries of each component.
+
+## License
+
+[NFRF License, version 0.1](LICENSE), the same as the parent project
+[quotient-gate](https://github.com/ugodai/quotient-gate). It restricts use and is
+not an OSI-approved open-source license. The text describes itself as a draft that
+may need legal review.

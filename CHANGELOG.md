@@ -1495,121 +1495,39 @@ Limits: an unauthenticated message 1 still costs the responder a key agreement a
 a signature (no rate limiting or cookies). Peer IDs travel in clear text. No
 automated rekey or network transport. This design has had no external review.
 
-## Unreleased — package rename
+## 3.0.0a1 — 2026-12-25
 
-Breaking: the import name `dlp` is now `structa`. Byte-level domain tags and magic
-values keep their `DLP` prefix, so stored data and digests are unchanged.
+**Alpha pre-release.** Research prototype with no external security review.
+Do not use it to protect real data.
 
-## Unreleased — node domain and store magic renamed
+### Breaking changes since 2.49
 
-Breaking: the node digest domain is now `STRUCTA-NODE-v1` and the store record magic
-is `STRUCTADAG1`. All node digests change. Stores written by earlier versions cannot
-be read and there is no migration tool. Other `DLP` domain tags are unchanged.
+- The import package is `structa` (was `dlp`), split into `dag`, `quotient`, `witness`, `anchoring` and `evidence`. `quotient.quotient` is now `quotient.gate`.
+- All `DLP` domain tags and magic values are now `STRUCTA`. Digests, signatures, stores and frames from earlier versions are incompatible, and there is no migration tool.
+- SPCP 2.0: a three-message handshake where each side holds only its own private key.
+- Recovery snapshot schema 2 carries full signed receipts.
+- Invalid partitions are refused; reordering blocks is `identity`, not `merge`.
 
-Atom golden vector SHA-256: `1c949491f081de722fd127fd7b3752d38db96eeecee9685c7d6013f9cbd7cfc5`
+### Added
 
-## Unreleased — subpackages
+- `SecureLink`: gossip over SPCP (in-memory transport only).
+- Graph witness receipts and a stateful `GraphWitness` that refuses forks and rollbacks.
+- Evidence bundles verified in one call, with replayable quotient claims, receiver-required operations and a strict (default) or existential causal contract.
+- End-to-end example, mathematical description and a comparison with `quotient-gate`.
 
-Breaking: modules moved into `structa.dag`, `structa.quotient`, `structa.witness`,
-`structa.anchoring` and `structa.evidence`. `anchor_store` was split into
-`anchor_store`, `checkpoints`, `keys`, `governance` and `witness_receipts`.
-Names exported by `structa` itself and all byte formats are unchanged.
+### Fixed
 
-## Unreleased — all domain tags renamed
+- SPCP nonce reuse with a fresh store and unbound channel metadata.
+- Gossip hid an unmet receipt threshold.
+- A witness's history was treated as equivocation.
+- Forged receipts could disqualify honest witnesses or count as equivocation.
 
-Breaking: every remaining `DLP` domain tag and magic value is now `STRUCTA`,
-including transport frames (header grows from 12 to 16 bytes) and checkpoint
-encodings. Digests, signatures and stored or exported data from earlier versions
-are not compatible. There is no migration tool. Golden vectors were regenerated;
-the values quoted in earlier entries are historical.
+### Known limits
 
-## Unreleased — gossip over SPCP
+- No network transport, rekey or denial-of-service protection.
+- No migration tooling; formats may still change before 3.0.0.
+- Proofs in `docs/MATH.md` are not machine-checked.
 
-Adds `SecureLink` (SPCP over a message transport), transport kinds `HELLO`,
-`REPLY`, `FINAL` and `SECURE`, and a strict `GossipBatch` codec. Only the
-in-memory transport exists; there is no socket adapter, rekey or DoS protection.
+### License
 
-## Unreleased — graph receipts and gossip threshold fix
-
-Fix: `reconcile_gossip` discarded receipt verification errors, including an unmet
-threshold. The report now has `errors`, `accepted_witnesses` and `ok`.
-
-Adds `GraphReceipt`: a witness signature over an anchored graph root, separate
-from governance receipts. Witnesses keep no state, so a fork is detected only when
-conflicting receipts reach the same verifier.
-
-## Unreleased — stateful graph witness
-
-Adds `GraphWitness`, which persists the last witnessed record per graph and
-refuses forks, rollbacks and histories that do not extend it. It trusts the
-first history it sees, and a deleted or rolled-back database makes it forget.
-
-## Unreleased — evidence bundle
-
-Adds `build_evidence_bundle` and `verify_evidence_bundle`. Graph labels must be
-bundled node digests. The quotient admissibility audit is not repeated, and a
-bundle must fit in one link message (under 1 MiB).
-
-## Unreleased — replayable quotient
-
-Breaking: evidence bundle format v2. A bundle may carry a `QuotientClaim`; a
-receiver passing a `QuotientPolicy` replays the audit with its own observations
-and causal edges from the DAG. Operation tables are still the sender's: omitting
-one cannot be detected. Replay is limited to 48 elements and 4 tables.
-
-## Unreleased — receiver-required operations
-
-`QuotientPolicy.operations` names binary DAG operations a merge must respect.
-Their tables are read from the bundled Operation nodes, replacing any sender
-table of the same name. This closes table omission for those codes; operation
-nodes left out of the graph entirely still cannot be detected.
-
-## Unreleased — selectable causal contract
-
-`CausalContract.STRICT` stays the default. `EXISTENTIAL` replaces the saturation
-checks with acyclicity of the class graph, which admits factorisations such as
-equivalent inputs with equivalent results, at the cost of possible paths that no
-concrete members have. `BundleVerification.causal_contract` names the one applied.
-
-## Unreleased — signed receipts survive recovery
-
-Breaking: recovery snapshot schema 2 carries full signed receipts; schema 1 is
-rejected. `WitnessStateStore.signed_receipts()` returns them. Restore verifies
-witness signatures only when `witness_keys` is passed (`receipts_verified`).
-Receipts stored by earlier versions must be recorded again before a snapshot.
-
-## Unreleased — witness histories are not equivocation
-
-Fix: publication checks, gossip reconciliation and delta replication treated two
-sequences from one witness as equivocation. A conflict is now two different
-statements for one (witness, sequence). Every receipt signature is checked and
-identical repeats are ignored. Chain continuity between sequences is not checked.
-
-## Unreleased — unsigned receipts are not evidence
-
-Behaviour change: equivocation requires two different validly signed statements.
-Invalid or unknown evidence is dropped and counted (`invalid_receipts`,
-`invalid_evidence`); it no longer disqualifies a witness that also has a valid
-receipt, or fails a publication that still meets its threshold. Replication and
-verified restore still refuse any invalid receipt, because they store them all.
-
-## Unreleased — quotient.gate
-
-Breaking: `structa.quotient.quotient` is now `structa.quotient.gate`.
-Names exported by `structa` are unchanged.
-
-## Unreleased — partition validation
-
-Breaking: empty blocks, repeated elements and overlapping blocks are refused
-(`InvalidPartition`). Reordering blocks or elements is `identity`, no longer
-`merge`, so a stored witness that labelled a reordering `merge` now fails.
-Snapshots with two vertices for the same partition are refused.
-
-## Unreleased — forged graph receipts are dropped
-
-Behaviour change: in `verify_graph_receipts` an invalid or unknown receipt is
-counted in `invalid_receipts` and no longer disqualifies a witness that also has
-a valid one, or fails a result that meets its threshold. A validly signed receipt
-for another graph or sequence still fails. Evidence bundles may hold several
-receipts per witness ID. Docstrings of `audit_composition` and
-`audit_interface_stability` now describe what the code does.
+NFRF License 0.1.

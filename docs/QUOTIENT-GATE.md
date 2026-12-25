@@ -66,5 +66,4 @@ space is not closed. This checks one step, not arbitrary expression trees.
 
 ## Licensing
 
-quotient-gate ships under the NFRF License 0.1; StructA has no license file.
-Decide StructA's terms before copying any code between them.
+Both projects use the NFRF License 0.1 (StructA from 3.0.0a1).

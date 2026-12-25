@@ -1,10 +1,13 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "structa"
-version = "2.49.0"
+version = "3.0.0a1"
+readme = "README.md"
+license = "LicenseRef-NFRF-0.1"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["cryptography>=42"]
 

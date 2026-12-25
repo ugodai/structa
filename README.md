@@ -85,6 +85,7 @@ print(bob_channel.decrypt(frame))     # b'hello'
 | `examples/end_to_end.py` | DAG to recovery walkthrough, with known gaps marked |
 | `benchmarks_incremental.py` | Incremental reachability benchmark |
 | `CHANGELOG.md` | Milestone notes, design rationale and stated limits |
+| `docs/MATH.md` | Mathematical core (in Ukrainian) |
 
 ## Testing
 

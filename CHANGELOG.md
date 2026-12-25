@@ -1597,3 +1597,10 @@ verified restore still refuse any invalid receipt, because they store them all.
 
 Breaking: `structa.quotient.quotient` is now `structa.quotient.gate`.
 Names exported by `structa` are unchanged.
+
+## Unreleased — partition validation
+
+Breaking: empty blocks, repeated elements and overlapping blocks are refused
+(`InvalidPartition`). Reordering blocks or elements is `identity`, no longer
+`merge`, so a stored witness that labelled a reordering `merge` now fails.
+Snapshots with two vertices for the same partition are refused.

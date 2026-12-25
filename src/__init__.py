@@ -53,3 +53,4 @@ from .evidence.bundle import BundleVerification, build_evidence_bundle, verify_e
 from .evidence.quotient_claim import (QuotientClaim, QuotientPolicy, quotient_rationale,
     encode_quotient_claim, decode_quotient_claim)
 from .quotient.minimal_quotient import CausalContract
+from .quotient.partition import InvalidPartition, validate_partition, same_partition

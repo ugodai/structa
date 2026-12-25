@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 from ..dag.encoding import raw, u, enc, CanonicalEncodingError
+from ..quotient.partition import validate_partition, same_partition
 from .state_encoding import encode_partition_state, partition_state_commitment
 from .witness_encoding import encode_rewrite_witness, rewrite_witness_hash, witnessed_transition_commitment
 from .rewrite_witness import RewriteWitness, verify_witness
@@ -202,6 +203,14 @@ def verify_graph_snapshot(snapshot: GraphSnapshot, manifest: IntegrityManifest) 
     if manifest.version != 1: errors.append('unsupported manifest version')
     if tuple(v.vertex_id for v in snapshot.vertices) != tuple(range(len(snapshot.vertices))):
         errors.append('vertex identifiers must be contiguous and ordered')
+    seen=[]
+    for v in snapshot.vertices:
+        try:
+            validate_partition(v.partition)
+        except ValueError as exc:
+            return IndependentVerification(False,(f'vertex {v.vertex_id}: invalid partition: {exc}',),None)
+        if any(same_partition(v.partition,p) for p in seen): errors.append(f'vertex {v.vertex_id}: duplicate partition')
+        seen.append(v.partition)
     try:
         expected=build_integrity_manifest(snapshot)
     except (IndexError, ValueError, TypeError) as exc:
@@ -216,6 +225,7 @@ def verify_graph_snapshot(snapshot: GraphSnapshot, manifest: IntegrityManifest) 
             errors.append(f'edge {i}: unknown endpoint'); continue
         result=verify_witness(e.witness,snapshot.system)
         if not result.valid: errors.extend(f'edge {i}: {x}' for x in result.errors)
-        if e.witness.before != snapshot.vertices[e.source].partition: errors.append(f'edge {i}: source partition mismatch')
-        if e.witness.after != snapshot.vertices[e.target].partition: errors.append(f'edge {i}: target partition mismatch')
+        if result.operation=='invalid': continue
+        if not same_partition(e.witness.before, snapshot.vertices[e.source].partition): errors.append(f'edge {i}: source partition mismatch')
+        if not same_partition(e.witness.after, snapshot.vertices[e.target].partition): errors.append(f'edge {i}: target partition mismatch')
     return IndependentVerification(not errors,tuple(errors),expected.graph_root)

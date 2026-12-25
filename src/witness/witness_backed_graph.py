@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from ..quotient.quotient_transition_graph import QuotientTransitionGraph, QuotientTransition
+from ..quotient.partition import same_partition
 from .rewrite_witness import RewriteWitness, WitnessVerification, verify_witness
 from .structural_invariants import TransformationSystem
 from .witness_encoding import rewrite_witness_hash, witnessed_transition_commitment
@@ -64,9 +65,11 @@ class WitnessBackedTransitionGraph:
             raise IndexError("unknown quotient vertex")
         verification = verify_witness(witness, self.system)
         errors = list(verification.errors)
-        if witness.before != self.vertices[source].partition:
+        if verification.operation == "invalid":
+            return WitnessedTransitionResult(False, None, verification)
+        if not same_partition(witness.before, self.vertices[source].partition):
             errors.append("witness before-state does not match source vertex")
-        if witness.after != self.vertices[target].partition:
+        if not same_partition(witness.after, self.vertices[target].partition):
             errors.append("witness after-state does not match target vertex")
         if errors:
             return WitnessedTransitionResult(False, None,
@@ -99,9 +102,11 @@ class WitnessBackedTransitionGraph:
                 errors.append("transition commitment mismatch")
         structural = verify_witness(edge.witness, self.system)
         errors.extend(structural.errors)
-        if edge.witness.before != self.vertices[edge.source].partition:
+        if structural.operation == "invalid":
+            return WitnessVerification(False, structural.operation, tuple(errors))
+        if not same_partition(edge.witness.before, self.vertices[edge.source].partition):
             errors.append("witness before-state does not match source vertex")
-        if edge.witness.after != self.vertices[edge.target].partition:
+        if not same_partition(edge.witness.after, self.vertices[edge.target].partition):
             errors.append("witness after-state does not match target vertex")
         return WitnessVerification(not errors, structural.operation, tuple(errors))
 

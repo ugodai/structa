@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Hashable
 from ..quotient.quotient_transition_graph import Partition
+from ..quotient.partition import InvalidPartition, validate_partition, same_partition
 from .structural_invariants import TransformationSystem, carrier, is_partition_coarsening, is_partition_refinement
 
 @dataclass(frozen=True, slots=True)
@@ -22,7 +23,9 @@ class WitnessVerification:
 
 
 def infer_operation(before: Partition, after: Partition) -> str:
-    if before == after:
+    validate_partition(before)
+    validate_partition(after)
+    if same_partition(before, after):
         return "identity"
     same = carrier(before) == carrier(after)
     if same and is_partition_coarsening(before, after):
@@ -61,6 +64,11 @@ def create_witness(before: Partition, after: Partition,
 
 
 def verify_witness(witness: RewriteWitness, system: TransformationSystem) -> WitnessVerification:
+    try:
+        validate_partition(witness.before)
+        validate_partition(witness.after)
+    except InvalidPartition as e:
+        return WitnessVerification(False, "invalid", (f"invalid partition: {e}",))
     errors=[]
     if witness.system != system.name:
         errors.append("transformation system mismatch")
@@ -85,7 +93,7 @@ def verify_witness(witness: RewriteWitness, system: TransformationSystem) -> Wit
             errors.append("relatum removal is not permitted")
         if added and not system.allows_add:
             errors.append("relatum addition is not permitted")
-        if not (system.allows_merge or system.allows_split) and witness.before != witness.after:
+        if not (system.allows_merge or system.allows_split) and not same_partition(witness.before, witness.after):
             errors.append("partition rewrites are not permitted")
     expected_affected = set(witness.affected_relata)
     if actual == "carrier_change":

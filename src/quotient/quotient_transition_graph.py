@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from collections import deque
 from typing import Hashable
+from .partition import validate_partition
 
 Partition = tuple[tuple[Hashable, ...], ...]
 
@@ -53,6 +54,7 @@ class QuotientTransitionGraph:
 
     def add_vertex(self, partition: Partition) -> int:
         """Intern a semantic partition without implying an observed transition."""
+        validate_partition(partition)
         key=self._key(partition)
         target=self._by_partition.get(key)
         if target is None:

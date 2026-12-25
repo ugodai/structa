@@ -1,5 +1,6 @@
 """Canonical partition-state encoding and commitments."""
 from __future__ import annotations
+from ..quotient.partition import validate_partition
 import hashlib
 from ..dag.encoding import enc, raw, u
 
@@ -12,6 +13,7 @@ def _blob(value: bytes) -> bytes:
 
 def encode_partition_state(partition) -> bytes:
     """Canonicalize block and relatum order without changing partition semantics."""
+    validate_partition(partition)
     blocks=[]
     for block in partition:
         members=sorted(enc(relatum) for relatum in block)

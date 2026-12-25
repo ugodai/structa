@@ -113,7 +113,9 @@ must be checked.
 ## 6. Partition Graph
 
 Vertices are partitions of the carrier; edges are witness-backed
-rewrites. Write (`\pi `{=tex}`\le `{=tex}`\pi`{=tex}') when
+rewrites. Blocks must be non-empty and disjoint with no repeated element
+(otherwise `InvalidPartition`); the order of blocks and elements does not
+change which partition it is. Write (`\pi `{=tex}`\le `{=tex}`\pi`{=tex}') when
 (`\pi`{=tex}') is coarser than (`\pi`{=tex}).
 
 In a merge-only system, every edge satisfies
@@ -158,11 +160,6 @@ composition may descend to the quotient even when (f) or (g) does not.
 
 ## 9. Where the Code Is Weaker Than the Model
 
--   **Partitions are not validated.** The witness graph accepts
-    overlapping blocks, for example ({{a,b},{b}}).
--   **Block order affects the rewrite type.** Reordering blocks is
-    classified as `merge` rather than `identity`, even though
-    (s(`\pi`{=tex})) does not change.
 -   `audit_composition`: the docstring promises table merging and
     rejection of conflicts, but the code checks the local and
     cross-boundary tables separately.

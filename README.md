@@ -1,11 +1,17 @@
 # StructA
 
 [![tests](https://github.com/ugodai/structa/actions/workflows/tests.yml/badge.svg)](https://github.com/ugodai/structa/actions/workflows/tests.yml)
+  
+**StructA** is a tool for graph validation or finding equivalent nodes (not merely).     
+It is a mechanism for **formal structural compatibility analysis** that can not only detect incompatibilities between a structure and a given set of rules, but also mathematically demonstrate why those incompatibilities cannot be resolved through additional merges.
 
-Experimental Python reference implementation of verifiable provenance: a content-addressed DAG, quotient (equivalence) analysis on finite models, signed evidence, and a secure peer channel.      
-**StructA** is not merely a tool for graph validation or finding equivalent nodes. It is a mechanism for **formal structural compatibility analysis** that can not only detect incompatibilities between a structure and a given set of rules, but also mathematically demonstrate why those incompatibilities cannot be resolved through additional merges.
+> **Status:** research prototype. It has had no external security review. Do not use it to protect real data.     
 
-> **Status:** research prototype. It has had no external security review. Do not use it to protect real data.        
+Experimental Python reference implementation:     
+- a content-addressed DAG
+- quotient (equivalence) analysis on finite models
+- signed evidence
+- a secure peer channel    
 
 Please check our **parent project**: [ugodai/quotient-gate](https://github.com/ugodai/quotient-gate)
 

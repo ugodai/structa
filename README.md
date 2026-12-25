@@ -15,6 +15,8 @@ Experimental Python reference implementation:
 
 Please check our **parent project**: [ugodai/quotient-gate](https://github.com/ugodai/quotient-gate)
 
+See [how StructA relates to quotient-gate](docs/QUOTIENT-GATE.md).
+
 ![StructA-scheme](docs/StructA-scheme.png)
 
 ## Features

@@ -95,7 +95,7 @@ print(bob_channel.decrypt(frame))     # b'hello'
 | [`tests/`](tests/) | Test suite |
 | [`examples/end_to_end.py`](examples/end_to_end.py) | DAG to recovery walkthrough, with known gaps marked |
 | [`benchmarks_incremental.py`](benchmarks_incremental.py) | Incremental reachability benchmark |
-| [`CHANGELOG.md`]() | Milestone notes, design rationale and stated limits |
+| [`CHANGELOG.md`](CHANGELOG.md) | Milestone notes, design rationale and stated limits |
 | [`docs/MATH.md`](docs/MATH.md) | Mathematical core |
 | [`docs/MATH-SIMPLE.md`](docs/MATH-SIMPLE.md) | Mathematical core (in Ukrainian) |
 

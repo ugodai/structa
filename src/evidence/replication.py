@@ -71,7 +71,7 @@ def verify_signed_delta(delta,trusted_sources,receipt_keys,expected_base=None):
         sid=raw(delta.source_id); msg=DELTA_DOMAIN+b'SIGNED\0'+u(len(sid),32)+sid+_digest(delta.base_commitment)+u(delta.target_sequence,64)+_digest(commitment)
         Ed25519PublicKey.from_public_bytes(key).verify(delta.signature,msg)
         report=verify_witness_publication(WitnessPublication(delta.receipts),receipt_keys,1) if delta.receipts else None
-        if report and not report.valid:return DeltaVerification(False,'receipt revalidation failed')
+        if report and (not report.valid or report.invalid_receipts):return DeltaVerification(False,'receipt revalidation failed')
         if any(r.latest_sequence>delta.target_sequence for r in delta.receipts):return DeltaVerification(False,'receipt exceeds target sequence')
         for peer,seq,h in delta.peer_cursors:
             if not peer or seq<0:_digest(h);return DeltaVerification(False,'invalid peer cursor')

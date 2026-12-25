@@ -66,21 +66,22 @@ class ReconciliationReport:
     equivocations: tuple[str, ...]
     accepted_witnesses: tuple[str, ...]
     errors: tuple[str, ...]
+    invalid_evidence: int = 0  # dropped announcements and receipts
 
     @property
     def ok(self) -> bool:
-        return not (self.errors or self.rejected_witnesses or self.divergent_sequences
+        return not (self.errors or self.divergent_sequences
                     or self.parent_link_conflicts or self.equivocations)
 
 
 def reconcile_gossip(batch: GossipBatch, trusted_keys: dict[str, bytes], minimum_receipts: int = 1) -> ReconciliationReport:
-    valid=[]; rejected=set(); by_position={}; conflicting=set(); by_sequence={}; parent_conflicts=set()
+    valid=[]; invalid_ids=set(); invalid=0; by_position={}; conflicting=set(); by_sequence={}; parent_conflicts=set()
     for a in batch.announcements:
-        if not verify_announcement(a, trusted_keys): rejected.add(a.witness_id); continue
+        if not verify_announcement(a, trusted_keys): invalid_ids.add(a.witness_id); invalid+=1; continue
         valid.append(a)
         statement=(a.history_commitment,a.genesis_commitment,a.previous_anchor_hash,a.anchor_hash)
         if by_position.setdefault((a.witness_id,a.sequence),statement)!=statement:
-            conflicting.add(a.witness_id); rejected.add(a.witness_id)
+            conflicting.add(a.witness_id)
         by_sequence.setdefault(a.sequence,set()).add((a.history_commitment,a.anchor_hash))
     # A sequence may have only one parent hash for a given preceding sequence.
     for seq in {a.sequence for a in valid}:
@@ -88,19 +89,21 @@ def reconcile_gossip(batch: GossipBatch, trusted_keys: dict[str, bytes], minimum
         if len(parents)>1: parent_conflicts.add(seq)
     publication=WitnessPublication(batch.receipts)
     verification=verify_witness_publication(publication,trusted_keys,minimum_receipts)
-    rejected.update(verification.rejected_witnesses)
     equivocations=set(verification.equivocations)
     # Conflicting announcements are equivocation even if receipts are absent.
     equivocations.update(conflicting)
     divergent=tuple(sorted(seq for seq,values in by_sequence.items() if len(values)>1))
-    accepted=tuple(sorted(set(verification.accepted_witnesses)-rejected-equivocations))
+    accepted=tuple(sorted(set(verification.accepted_witnesses)-equivocations))
+    # an ID is rejected only if it equivocated or has no validly signed receipt
+    unsupported=(invalid_ids|set(verification.rejected_witnesses))-set(accepted)-{a.witness_id for a in valid}
+    rejected=equivocations|unsupported
     errors=list(verification.errors)
-    # announcements can disqualify a witness whose receipt passed on its own
+    # announcement conflicts can disqualify a witness whose receipt passed on its own
     if len(accepted)<minimum_receipts and "witness threshold not met" not in errors:
         errors.append("witness threshold not met")
     return ReconciliationReport(tuple(sorted(valid,key=lambda a:(a.sequence,a.witness_id,a.history_commitment,a.anchor_hash))),
         tuple(sorted(rejected)),divergent,tuple(sorted(parent_conflicts)),tuple(sorted(equivocations)),
-        accepted,tuple(errors))
+        accepted,tuple(errors),invalid+verification.invalid_receipts)
 
 @dataclass(frozen=True, slots=True)
 class ConnectivitySnapshot:

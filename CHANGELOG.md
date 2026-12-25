@@ -1584,3 +1584,11 @@ Fix: publication checks, gossip reconciliation and delta replication treated two
 sequences from one witness as equivocation. A conflict is now two different
 statements for one (witness, sequence). Every receipt signature is checked and
 identical repeats are ignored. Chain continuity between sequences is not checked.
+
+## Unreleased — unsigned receipts are not evidence
+
+Behaviour change: equivocation requires two different validly signed statements.
+Invalid or unknown evidence is dropped and counted (`invalid_receipts`,
+`invalid_evidence`); it no longer disqualifies a witness that also has a valid
+receipt, or fails a publication that still meets its threshold. Replication and
+verified restore still refuse any invalid receipt, because they store them all.

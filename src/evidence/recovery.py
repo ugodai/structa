@@ -103,7 +103,8 @@ def verify_and_restore_snapshot(snapshot:SignedRecoverySnapshot,trusted_keys:dic
     if store.receipts() or store.peer_cursors():return SnapshotVerification(False,'restore target is not empty')
     receipts,cursors=_parse(json.loads(snapshot.snapshot_bytes.decode('utf-8')))
     if witness_keys is not None:
-        if receipts and not verify_witness_publication(WitnessPublication(receipts),witness_keys,1).valid:
+        report=verify_witness_publication(WitnessPublication(receipts),witness_keys,1) if receipts else None
+        if report and (not report.valid or report.invalid_receipts):
             return SnapshotVerification(False,'witness receipt verification failed')
     store.db.execute('BEGIN IMMEDIATE')
     try:

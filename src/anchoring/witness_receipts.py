@@ -31,6 +31,8 @@ class WitnessVerification:
     rejected_witnesses: tuple[str, ...]
     equivocations: tuple[str, ...]
     errors: tuple[str, ...]
+    # receipts dropped for an unknown witness or bad signature; evidence of nothing
+    invalid_receipts: int = 0
 
 
 def _witness_receipt_message(witness_id, anchor):
@@ -52,36 +54,36 @@ def create_witness_receipt(anchor: GovernanceHistoryAnchor, witness_id: str, pri
 
 def verify_witness_publication(publication: WitnessPublication, trusted_witness_keys: dict[str, bytes],
                                minimum_witnesses: int = 1) -> WitnessVerification:
-    errors=[]; accepted=set(); rejected=set(); seen={}; equivocations=set()
+    errors=[]; accepted=set(); seen={}; equivocations=set()
     if minimum_witnesses < 1: return WitnessVerification(False,(),(),(),("invalid witness threshold",))
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     from cryptography.exceptions import InvalidSignature
-    # A witness may report many sequences; only differing statements for one
-    # sequence conflict. Every receipt's signature is checked.
+    # Anyone can attach a witness ID to junk, so only validly signed receipts say
+    # anything about a witness. Two different ones for one sequence conflict.
+    invalid=0; invalid_ids=set()
     for receipt in publication.receipts:
         wid=receipt.witness_id
-        statement=(receipt.history_commitment,receipt.genesis_commitment,receipt.policy_count,
-                   receipt.latest_policy_commitment,receipt.previous_anchor_hash,receipt.observed_anchor_hash)
-        if seen.setdefault((wid,receipt.latest_sequence),statement)!=statement:
-            equivocations.add(wid); rejected.add(wid)
         public=trusted_witness_keys.get(wid)
-        if public is None or len(public)!=32:
-            rejected.add(wid); errors.append("unknown witness"); continue
         try:
+            if public is None or len(public)!=32: raise ValueError("unknown witness")
             Ed25519PublicKey.from_public_bytes(public).verify(receipt.signature,
                 WITNESS_RECEIPT_DOMAIN + u(len(wid.encode("utf-8")),32) + wid.encode("utf-8") + _digest(receipt.history_commitment) +
                 _digest(receipt.genesis_commitment) + u(receipt.policy_count,32) +
                 u(receipt.latest_sequence,64) + _digest(receipt.latest_policy_commitment) +
                 _digest(receipt.previous_anchor_hash) + _digest(receipt.observed_anchor_hash))
         except (ValueError, InvalidSignature, OverflowError):
-            rejected.add(wid); errors.append("invalid witness receipt"); continue
+            invalid+=1; invalid_ids.add(wid); continue
+        statement=(receipt.history_commitment,receipt.genesis_commitment,receipt.policy_count,
+                   receipt.latest_policy_commitment,receipt.previous_anchor_hash,receipt.observed_anchor_hash)
+        if seen.setdefault((wid,receipt.latest_sequence),statement)!=statement: equivocations.add(wid)
         accepted.add(wid)
-    # one bad or conflicting receipt disqualifies the witness
-    accepted-=rejected
+    # rejected: equivocators, and IDs with nothing validly signed
+    rejected=equivocations|(invalid_ids-accepted)
+    accepted-=equivocations
     if equivocations: errors.append("witness equivocation detected")
     if len(accepted)<minimum_witnesses: errors.append("witness threshold not met")
     return WitnessVerification(not errors,tuple(sorted(accepted)),tuple(sorted(rejected)),
-                               tuple(sorted(equivocations)),tuple(errors))
+                               tuple(sorted(equivocations)),tuple(errors),invalid)
 
 
 def compare_witness_observations(publication: WitnessPublication) -> tuple[tuple[str, ...], ...]:

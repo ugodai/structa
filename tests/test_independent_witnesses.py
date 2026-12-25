@@ -29,7 +29,7 @@ def test_invalid_and_unknown_witnesses_do_not_count():
 
 def test_equivocation_is_reported():
     anchor,ws,keys=setup(); r=create_witness_receipt(anchor,'w0',ws['w0'])
-    conflicting=replace(r,history_commitment='aa'*32,observed_anchor_hash='bb'*32)
+    conflicting=create_witness_receipt(replace(anchor,history_commitment='aa'*32,anchor_hash='bb'*32),'w0',ws['w0'])
     result=verify_witness_publication(WitnessPublication((r,conflicting)),keys,1)
     assert not result.valid and result.equivocations==('w0',)
 

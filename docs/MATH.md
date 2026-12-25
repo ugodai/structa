@@ -1,85 +1,172 @@
-# Математичне ядро StructA
+# Mathematical Core of StructA
 
-Опис того, що обчислює код. Усі твердження стосуються **скінченної, явно заданої моделі** і нічого не кажуть про повноту чи істинність самих даних.
+Description of what the code computes. All statements concern a
+**finite, explicitly specified model** and say nothing about the
+completeness or truthfulness of the data themselves.
 
-## 1. Модель
+## 1. Model
 
-$$M = (X,\ E_0,\ \{\circ_i\},\ o,\ Q,\ E)$$
+\[ M = (X, E_0, {`\circ`{=tex}\_i}, o, Q, E) \]
 
-| Об’єкт | Зміст |
-|---|---|
-| $X$ | скінченний носій (у bundle: дайджести DAG-вузлів) |
-| $E_0$ | задані локальними розбиттями еквівалентності |
-| $\circ_i : X \times X \rightharpoonup X$ | часткові бінарні операції; відсутній рядок означає «не визначено» |
-| $o(x)$, $Q$ | спостереження та множина query-полів |
-| $E \subseteq X \times X$ | причинні ребра; $E^+$ їхнє транзитивне замикання |
+  -----------------------------------------------------------------------
+  Object                              Meaning
+  ----------------------------------- -----------------------------------
+  \(X\)                               finite carrier (in the bundle:
+                                      digests of DAG nodes)
 
-## 2. Замикання
+  (E_0)                               equivalences specified by local
+                                      partitions
 
-$\theta$ — результат такого процесу: почати з еквівалентного замикання $E_0$; поки є $a\,\theta\,a'$, $b\,\theta\,b'$, для яких $a\circ_i b$ і $a'\circ_i b'$ обидва визначені та не еквівалентні, об’єднати ці результати. $X$ скінченна, тому процес завершується.
+  (`\circ`{=tex}\_i : X               partial binary operations; a
+  `\times `{=tex}X                    missing row means "undefined"
+  `\rightharpoonup `{=tex}X)          
 
-## 3. Допустимість
+  (o(x)), (Q)                         observations and the set of query
+                                      fields
 
-Еквівалентність $\rho \supseteq E_0$ **допустима**, якщо:
+  (E `\subseteq `{=tex}X              causal edges; (E\^+) is their
+  `\times `{=tex}X)                   transitive closure
+  -----------------------------------------------------------------------
 
-1. **Сильна конгруенція.** Для $a\,\rho\,a'$, $b\,\rho\,b'$ значення $a\circ_i b$ визначене тоді й лише тоді, коли визначене $a'\circ_i b'$, і тоді результати еквівалентні.
-2. **Query.** $x\,\rho\,y \Rightarrow o(x)_q = o(y)_q$ для всіх $q\in Q$.
-3. **Причинність** (один із двох контрактів):
-   - `strict`: $E$ і $E^+$ насичені, тобто належність пари $(a,b)$ не змінюється при заміні $a, b$ на еквівалентні;
-   - `existential`: граф $E/\rho = \{([a],[b]) : (a,b)\in E\}$ ацикличний.
+## 2. Closure
 
-## 4. Твердження
+(`\theta`{=tex}) is the result of the following process: start with the
+equivalence closure of (E_0); while there are (a,`\theta`{=tex},a') and
+(b,`\theta`{=tex},b') such that both (a`\circ`{=tex}\_i b) and
+(a'`\circ`{=tex}\_i b') are defined and their results are not
+equivalent, merge those results. Since (X) is finite, the process
+terminates.
 
-**T1 (мінімальність).** Кожна сильна конгруенція $\rho \supseteq E_0$ містить $\theta$.
-*Доведення.* Індукція за кроками: кожне об’єднання застосовується до пар, уже еквівалентних у $\rho$, тому їхні результати теж еквівалентні в $\rho$. ∎
+## 3. Admissibility
 
-**T2 (повнота відмови).** Допустима еквівалентність існує тоді й лише тоді, коли допустима $\theta$.
-*Доведення.* Порушення визначеності, query чи насиченості є свідком з конкретних елементів; у грубшій $\rho\supseteq\theta$ вони лишаються еквівалентними, тож порушення зберігається. Для `existential`: відображення $X/\theta \to X/\rho$ переводить цикл у замкнений шлях. ∎
+An equivalence relation (`\rho `{=tex}`\supseteq `{=tex}E_0) is
+**admissible** if:
 
-Отже, відповідь «неможливо» не означає, що треба було злити більше: жодне додаткове злиття не допоможе.
+1.  **Strong congruence.** For (a,`\rho`{=tex},a') and
+    (b,`\rho`{=tex},b'), the value (a`\circ`{=tex}\_i b) is defined if
+    and only if (a'`\circ`{=tex}\_i b') is defined; when both are
+    defined, their results are equivalent.
+2.  **Query.** (x,`\rho`{=tex},y `\Rightarrow `{=tex}o(x)\_q = o(y)\_q)
+    for every (q`\in `{=tex}Q).
+3.  **Causality** (one of two contracts):
+    -   `strict`: (E) and (E\^+) are saturated, meaning that membership
+        of a pair ((a,b)) does not change when (a) and (b) are replaced
+        by equivalent elements;
+    -   `existential`: the graph (E/`\rho `{=tex}= {(\[a\],\[b\]) :
+        (a,b)`\in `{=tex}E}) is acyclic.
 
-**T3 (властивості `strict`).**
-- Насиченість $E$ тягне насиченість $E^+$: у шляху можна замінити початок і кінець на еквівалентні. Тому окрема перевірка досяжності в коді надлишкова.
-- Кожен шлях у фактор-графі піднімається до шляху між будь-якими представниками кінцевих класів.
-- Якщо $E$ ациклічний, то $E/\theta$ теж, а елементи одного класу непорівнянні за $E^+$.
+## 4. Theorems
 
-**Ціна `strict`.** Для $a_1\to r_1$, $a_2\to r_2$ злиття $a_1\sim a_2$, $r_1\sim r_2$ недопустиме, бо $(a_1,r_2)\notin E$.
+**T1 (Minimality).** Every strong congruence
+(`\rho `{=tex}`\supseteq `{=tex}E_0) contains (`\theta`{=tex}).
 
-**Ціна `existential`.** Для $x\to y$, $z\to w$, $y\sim z$ фактор-граф має шлях $[x]\to[w]$, хоча в $E$ шляху $x\to w$ немає.
+*Proof.* Induction over the construction steps: each merge is applied to
+pairs that are already equivalent under (`\rho`{=tex}), so their results
+must also be equivalent under (`\rho`{=tex}). ∎
 
-T1 і T2 додатково перевірено повним перебором еквівалентностей на 6000 випадкових моделях із 5 елементів (ациклічні $E$, одна операція) для обох контрактів: контрприкладів не знайдено. Це перевірка реалізації, а не заміна доведення.
+**T2 (Completeness of rejection).** An admissible equivalence relation
+exists if and only if (`\theta`{=tex}) is admissible.
 
-## 5. Інкрементальний режим
+*Proof.* A violation of definedness, query preservation, or saturation
+has a witness consisting of specific elements. In any coarser
+(`\rho`{=tex}`\supseteq`{=tex}`\theta`{=tex}), those elements remain
+equivalent, so the violation persists. For `existential`, the map
+(X/`\theta `{=tex}`\to `{=tex}X/`\rho`{=tex}) sends a cycle to a closed
+walk. ∎
 
-Входи лише додаються, тому $\theta_n \subseteq \theta_{n+1}$ і злиття не скасовуються. **Допустимість не монотонна:** новий рядок операції або ребро можуть і порушити контракт, і виправити порушення. `IncrementalMGQ` (лише `strict`) зберігає й недопустимі ревізії, тому треба перевіряти `report.feasible`.
+Thus, an answer of "impossible" does not mean that more elements should
+have been merged: no additional merging can help.
 
-## 6. Граф розбиттів
+**T3 (Properties of `strict`).**
 
-Вершини — розбиття носія, ребра — переписування зі свідком. Позначимо $\pi \le \pi'$, якщо $\pi'$ грубше за $\pi$.
+-   Saturation of (E) implies saturation of (E\^+): the endpoints of a
+    path can be replaced by equivalent elements. Therefore, a separate
+    reachability check in the code is redundant.
+-   Every path in the quotient graph lifts to a path between any
+    representatives of its endpoint classes.
+-   If (E) is acyclic, then (E/`\theta`{=tex}) is also acyclic, and
+    elements belonging to the same class are incomparable under (E\^+).
 
-У системі merge-only кожне ребро задовольняє $\pi\le\pi'$, отже досяжність $\pi \leadsto \pi'$ тягне $\pi\le\pi'$. Наслідок: якщо $|\pi| < |\pi'|$, то $\pi \not\leadsto \pi'$. Такий сертифікат **коректний, але неповний**: непорівнянні розбиття з однаковою кількістю класів він не розділяє.
+**Cost of `strict`.** Given (a_1`\to `{=tex}r_1) and
+(a_2`\to `{=tex}r_2), merging (a_1`\sim `{=tex}a_2) and
+(r_1`\sim `{=tex}r_2) is inadmissible if ((a_1,r_2)`\notin `{=tex}E).
 
-`StructuralBranchAnalysis` говорить лише про записані ребра, а не про всі можливі переписування.
+**Cost of `existential`.** Given (x`\to `{=tex}y), (z`\to `{=tex}w), and
+(y`\sim `{=tex}z), the quotient graph contains a path
+(\[x\]`\to[w]`{=tex}), even though there is no path from (x) to (w) in
+(E).
 
-## 7. Зобов’язання
+T1 and T2 were additionally checked by exhaustive enumeration of
+equivalence relations on 6,000 random models with 5 elements (acyclic
+(E), one operation) for both contracts: no counterexamples were found.
+This is an implementation check, not a substitute for proof.
 
-$H$ = SHA-256, кожен тип має власний доменний префікс.
+## 5. Incremental Mode
 
-- Вузол: $d(n) = H(\mathrm{dom_{node}} \parallel \mathrm{enc}(n))$, де $\mathrm{enc}(n)$ містить дайджести батьків.
-- Стан: $s(\pi) = H(\mathrm{dom_{state}} \parallel \mathrm{canon}(\pi))$, незалежно від порядку блоків та елементів.
-- Свідок і перехід: $w = H(\mathrm{dom_w}\parallel \mathrm{enc}(\text{свідок}))$; $t$ зв’язує $s(\pi)$, свідка та $s(\pi')$.
-- Корінь графа зв’язує хеш snapshot, усі $s$, $w$ і $t$.
+Inputs are append-only, so (`\theta`{=tex}*n
+`\subseteq `{=tex}`\theta`{=tex}*{n+1}), and merges are never undone.
+**Admissibility is not monotonic:** a new operation row or edge can both
+introduce a violation and repair one. `IncrementalMGQ` (which supports
+`strict` only) also retains inadmissible revisions, so `report.feasible`
+must be checked.
 
-За стійкості SHA-256 до колізій це дає **виявлення змін**, а з підписами — авторство. Правдивість даних звідси не випливає.
+## 6. Partition Graph
 
-## 8. Композиція
+Vertices are partitions of the carrier; edges are witness-backed
+rewrites. Write (`\pi `{=tex}`\le `{=tex}`\pi`{=tex}') when
+(`\pi`{=tex}') is coarser than (`\pi`{=tex}).
 
-Для $f: A\to B$, $g: B\to C$: якщо обидва відображення зберігають еквівалентність, то $\overline{g\circ f} = \bar g\circ\bar f$. Це стандартний факт; за цих умов перевірка комутування в `audit_quotient_composition` виконується автоматично. Зворотне не вірно: композиція може спускатися на фактор, коли $f$ чи $g$ не спускається.
+In a merge-only system, every edge satisfies
+(`\pi`{=tex}`\le`{=tex}`\pi`{=tex}'). Therefore, reachability
+(`\pi `{=tex}`\leadsto `{=tex}`\pi`{=tex}') implies
+(`\pi`{=tex}`\le`{=tex}`\pi`{=tex}'). It follows that if
+(\|`\pi`{=tex}\| \< \|`\pi`{=tex}'\|), then
+(`\pi `{=tex}`\not`{=tex}`\leadsto `{=tex}`\pi`{=tex}'). This
+certificate is **sound but incomplete**: it cannot distinguish
+incomparable partitions that have the same number of classes.
 
-## 9. Де код слабший за модель
+`StructuralBranchAnalysis` speaks only about recorded edges, not about
+all possible rewrites.
 
-- **Розбиття не валідуються.** Граф свідків приймає блоки, що перетинаються, наприклад $\{\{a,b\},\{b\}\}$.
-- **Порядок блоків впливає на тип переписування.** Перестановка блоків визначається як `merge`, а не `identity`, хоча $s(\pi)$ не змінюється.
-- `audit_composition`: docstring обіцяє об’єднання таблиць і відхилення конфліктів, а код перевіряє локальні й міжграничну таблиці окремо.
-- `audit_interface_stability` замикає лише $E_0$, без операційного замикання; це інша, вимогливіша властивість, ніж допустимість $\theta$.
-- Повний аудит має вартість порядку $n^4$ на таблицю.
+## 7. Commitments
+
+\(H\) = SHA-256; each type has its own domain prefix.
+
+-   Node: (d(n) = H(`\mathrm{dom_{node}}`{=tex}
+    `\parallel `{=tex}`\mathrm{enc}`{=tex}(n))), where
+    (`\mathrm{enc}`{=tex}(n)) contains the digests of its parents.
+-   State: (s(`\pi`{=tex}) = H(`\mathrm{dom_{state}}`{=tex}
+    `\parallel `{=tex}`\mathrm{canon}`{=tex}(`\pi`{=tex}))), independent
+    of the ordering of blocks and elements.
+-   Witness and transition: (w =
+    H(`\mathrm{dom_w}`{=tex}`\parallel `{=tex}`\mathrm{enc}`{=tex}(`\text{witness}`{=tex}))); (t)
+    binds (s(`\pi`{=tex})), the witness, and (s(`\pi`{=tex}')).
+-   Graph root: binds the snapshot hash, all (s), (w), and (t).
+
+Assuming SHA-256 is collision-resistant, this provides **change
+detection**; with signatures, it also provides authorship. It does not
+establish the truthfulness of the data.
+
+## 8. Composition
+
+For (f: A`\to `{=tex}B) and (g: B`\to `{=tex}C): if both mappings
+preserve equivalence, then (`\overline{g\circ f}`{=tex} =
+`\bar `{=tex}g`\circ`{=tex}`\bar `{=tex}f). This is a standard fact;
+under these conditions, the commutation check in
+`audit_quotient_composition` is automatic. The converse does not hold: a
+composition may descend to the quotient even when (f) or (g) does not.
+
+## 9. Where the Code Is Weaker Than the Model
+
+-   **Partitions are not validated.** The witness graph accepts
+    overlapping blocks, for example ({{a,b},{b}}).
+-   **Block order affects the rewrite type.** Reordering blocks is
+    classified as `merge` rather than `identity`, even though
+    (s(`\pi`{=tex})) does not change.
+-   `audit_composition`: the docstring promises table merging and
+    rejection of conflicts, but the code checks the local and
+    cross-boundary tables separately.
+-   `audit_interface_stability` computes closure only under (E_0),
+    without operational closure; this is a different, stronger property
+    than admissibility of (`\theta`{=tex}).
+-   A full audit has a cost on the order of (n\^4) per table.

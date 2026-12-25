@@ -9,6 +9,8 @@ Experimental Python reference implementation of verifiable provenance: a content
 
 Please check our **parent project**: [ugodai/quotient-gate](https://github.com/ugodai/quotient-gate)
 
+![StructA-scheme](docs/StructA-scheme.png)
+
 ## Features
 
 - **DAG storage.** Append-only, SHA-256 content-addressed nodes with a read-only integrity verifier.

@@ -1,7 +1,6 @@
 """Bounded TCP framing and mutual-TLS identity checks for Raft messages."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import logging
 import queue
 import socket
@@ -293,6 +292,7 @@ class RaftTCPTransport:
         self.client_tls = client_tls
         self.io_timeout = io_timeout
         self._incoming: queue.Queue[Envelope] = queue.Queue(queue_capacity)
+        self._tls_lock = threading.RLock()
         self._server = None
         self._thread: threading.Thread | None = None
 
@@ -306,8 +306,9 @@ class RaftTCPTransport:
             raise ValueError("server TLS context must require client certificates")
         if client_tls.verify_mode != ssl.CERT_REQUIRED or not client_tls.check_hostname:
             raise ValueError("client TLS context must verify certificates and hostnames")
-        self.server_tls = server_tls
-        self.client_tls = client_tls
+        with self._tls_lock:
+            self.server_tls = server_tls
+            self.client_tls = client_tls
 
     def start(self) -> tuple[str, int]:
         if self._server is not None:
@@ -350,7 +351,9 @@ class RaftTCPTransport:
                 raw_socket = self.request
                 raw_socket.settimeout(owner.io_timeout)
                 try:
-                    with owner.server_tls.wrap_socket(raw_socket, server_side=True) as peer:
+                    with owner._tls_lock:
+                        server_tls = owner.server_tls
+                    with server_tls.wrap_socket(raw_socket, server_side=True) as peer:
                         envelope = _recv_envelope(peer)
                         if envelope.source not in owner.members or envelope.source == owner.node_id:
                             raise RaftTransportError("unknown Raft message source")
@@ -381,9 +384,11 @@ class RaftTCPTransport:
         host, port = self.members[envelope.target]
         frame = encode_raft_envelope(envelope)
         try:
+            with self._tls_lock:
+                client_tls = self.client_tls
             with socket.create_connection((host, port), timeout=self.io_timeout) as raw:
                 raw.settimeout(self.io_timeout)
-                with self.client_tls.wrap_socket(raw, server_hostname=host) as peer:
+                with client_tls.wrap_socket(raw, server_hostname=host) as peer:
                     _peer_identity(peer.getpeercert(), envelope.target)
                     peer.sendall(frame)
         except (OSError, ssl.SSLError) as error:

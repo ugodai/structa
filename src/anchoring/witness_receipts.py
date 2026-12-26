@@ -1,9 +1,11 @@
 """Independent witness receipts and consistency checks."""
 from __future__ import annotations
-from .governance import GovernanceHistoryAnchor
-from .anchor_store import _digest
+
 from dataclasses import dataclass
+
 from ..dag.encoding import u
+from .anchor_store import _digest
+from .governance import GovernanceHistoryAnchor
 
 # DLP-02.39: independent witness receipts and cross-witness consistency checks.
 WITNESS_RECEIPT_DOMAIN = b"STRUCTA-INDEPENDENT-WITNESS-RECEIPT-v1\0"
@@ -56,8 +58,8 @@ def verify_witness_publication(publication: WitnessPublication, trusted_witness_
                                minimum_witnesses: int = 1) -> WitnessVerification:
     errors=[]; accepted=set(); seen={}; equivocations=set()
     if minimum_witnesses < 1: return WitnessVerification(False,(),(),(),("invalid witness threshold",))
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     # Anyone can attach a witness ID to junk, so only validly signed receipts say
     # anything about a witness. Two different ones for one sequence conflict.
     invalid=0; invalid_ids=set()
@@ -92,7 +94,7 @@ def compare_witness_observations(publication: WitnessPublication) -> tuple[tuple
     for receipt in publication.receipts:
         by_sequence.setdefault(receipt.latest_sequence,{}).setdefault(receipt.history_commitment,set()).add(receipt.witness_id)
     conflicts=[]
-    for sequence, commitments in by_sequence.items():
+    for _sequence, commitments in by_sequence.items():
         if len(commitments)>1:
             for ids in commitments.values(): conflicts.append(tuple(sorted(ids)))
     return tuple(conflicts)

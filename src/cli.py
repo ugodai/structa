@@ -4,9 +4,14 @@ Exit code: 0 admissible, 1 inadmissible (the model or the candidate),
 2 bad input, 3 budget exceeded.
 """
 from __future__ import annotations
-import argparse, json, sys
+
+import argparse
+import json
+import sys
+
 from .quotient.budget import BUDGET_EXCEEDED, Budget
 from .quotient.check import ADMISSIBLE, check_model
+
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog='structa')

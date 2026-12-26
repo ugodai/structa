@@ -4,13 +4,16 @@ Ed25519 authenticates the handshake transcript. This module does not provide
 confidentiality, forward secrecy, transport encryption, or distributed consensus.
 """
 from __future__ import annotations
+
+import hashlib
+import secrets
 from dataclasses import dataclass
 from enum import Enum
-import hashlib, secrets
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
 from ..dag.encoding import raw, u
-from ..anchoring.anchor_store import _digest
 
 HELLO_DOMAIN=b'StructA-PEER-HELLO-v1\0'
 PROOF_DOMAIN=b'StructA-PEER-PROOF-v1\0'

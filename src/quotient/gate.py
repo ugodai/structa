@@ -4,11 +4,20 @@ These are executable checks over an explicitly supplied finite carrier and
 partial operation. They do not establish properties of an unbounded model.
 """
 from __future__ import annotations
-from dataclasses import dataclass
-from typing import Hashable, Mapping, Iterable, Any
-from ..dag.encoding import enc
-from .relations import MAX_WITNESSES, EXHAUSTIVE_CARRIER, groups, operation_violations, edge_violations
+
 import hashlib
+from dataclasses import dataclass
+from typing import Any, Hashable, Iterable, Mapping
+
+from ..dag.encoding import enc
+from .relations import (
+    EXHAUSTIVE_CARRIER,
+    MAX_WITNESSES,
+    edge_violations,
+    groups,
+    operation_violations,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class QuotientAudit:

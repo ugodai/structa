@@ -1,13 +1,19 @@
 """Portable graph snapshots, integrity manifests, and independent verification."""
 from __future__ import annotations
-from dataclasses import dataclass
+
 import hashlib
-from ..dag.encoding import raw, u, enc, CanonicalEncodingError
-from ..quotient.partition import validate_partition, same_partition
-from .state_encoding import encode_partition_state, partition_state_commitment
-from .witness_encoding import encode_rewrite_witness, rewrite_witness_hash, witnessed_transition_commitment
+from dataclasses import dataclass
+
+from ..dag.encoding import CanonicalEncodingError, raw, u
+from ..quotient.partition import same_partition, validate_partition
 from .rewrite_witness import RewriteWitness, verify_witness
+from .state_encoding import encode_partition_state, partition_state_commitment
 from .structural_invariants import TransformationSystem
+from .witness_encoding import (
+    encode_rewrite_witness,
+    rewrite_witness_hash,
+    witnessed_transition_commitment,
+)
 
 SNAPSHOT_MAGIC=b"STRUCTA-WITNESSED-GRAPH-SNAPSHOT\0"
 SNAPSHOT_VERSION=1

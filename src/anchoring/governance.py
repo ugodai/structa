@@ -1,11 +1,18 @@
 """Governance policy, history, genesis trust and history anchors."""
 from __future__ import annotations
+
 import hashlib
-from .checkpoints import AnchorCheckpoint, ForkComparison, encode_anchor_checkpoint, verify_anchor_checkpoint
-from .keys import KeyRegistry, verify_key_registry
-from .anchor_store import ZERO_HASH, _digest
 from dataclasses import dataclass
+
 from ..dag.encoding import u
+from .anchor_store import ZERO_HASH, _digest
+from .checkpoints import (
+    AnchorCheckpoint,
+    ForkComparison,
+    encode_anchor_checkpoint,
+    verify_anchor_checkpoint,
+)
+from .keys import KeyRegistry, verify_key_registry
 
 # DLP-02.36: canonical, immutable governance-policy commitments. Policy-bound
 # signatures authenticate both the checkpoint and the exact policy commitment.
@@ -124,8 +131,8 @@ def verify_governed_checkpoint(signed: GovernedThresholdCheckpoint, policy: Gove
     if not verify_key_registry(registry): errors.append("invalid key registry")
     valid = []; seen = set()
     message = _governed_message(signed.checkpoint, expected_commitment)
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     for item in signed.signatures:
         kid = item.key_id
         if kid in seen:
@@ -209,8 +216,8 @@ def append_policy_transition(history: GovernanceHistory, new_policy: GovernanceP
     transition_seq = new_policy.effective_from_sequence
     message = _policy_transition_message(transition_seq, governance_policy_commitment(old_policy),
                                         governance_policy_commitment(new_policy))
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     valid = set()
     for item in signatures:
         if item.key_id in valid: raise ValueError("duplicate transition signer")
@@ -247,8 +254,8 @@ def verify_governance_history(history: GovernanceHistory, registry: KeyRegistry)
             expected_hash = _policy_transition_hash(transition.sequence, old_c, new_c, expected_prev)
             if transition.transition_hash != expected_hash: errors.append("transition hash mismatch")
             message = _policy_transition_message(transition.sequence, old_c, new_c)
-            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
             from cryptography.exceptions import InvalidSignature
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
             valid = set()
             for item in transition.signatures:
                 if item.key_id in valid: continue
@@ -413,8 +420,8 @@ def _verify_governance_anchor_fields(anchor, genesis_trust, trusted_public_keys,
                 anchor.policy_count,anchor.latest_sequence,anchor.latest_policy_commitment,anchor.previous_anchor_hash): return False
         msg=_governance_anchor_message(anchor.history_commitment,anchor.genesis_commitment,anchor.policy_count,
             anchor.latest_sequence,anchor.latest_policy_commitment,anchor.previous_anchor_hash)
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
         from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
         valid=set()
         for item in anchor.signatures:
             if item.key_id in valid or item.key_id not in trusted or item.public_key != trusted[item.key_id]: continue

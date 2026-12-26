@@ -1,10 +1,18 @@
 """Replayable, independently checkable witnesses for partition rewrites."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Hashable
+
+from ..quotient.partition import InvalidPartition, same_partition, validate_partition
 from ..quotient.quotient_transition_graph import Partition
-from ..quotient.partition import InvalidPartition, validate_partition, same_partition
-from .structural_invariants import TransformationSystem, carrier, is_partition_coarsening, is_partition_refinement
+from .structural_invariants import (
+    TransformationSystem,
+    carrier,
+    is_partition_coarsening,
+    is_partition_refinement,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class RewriteWitness:

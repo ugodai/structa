@@ -3,9 +3,12 @@
 This module records structural transitions; it does not alter MGQ closure semantics.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import Any, Hashable, Mapping
+from typing import Hashable
+
 from .quotient_transition_graph import QuotientTransitionGraph
+
 
 @dataclass(frozen=True, slots=True)
 class MergeEvent:
@@ -61,7 +64,6 @@ class QuotientDynamics:
         after = self._canonical_classes(report)
         before = self._snapshot.classes if self._snapshot else ()
         old_count = len(before)
-        old_by_node = {node: cls for cls in before for node in cls}
         events=[]
         for cls in after:
             previous=[]

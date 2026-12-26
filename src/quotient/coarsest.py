@@ -6,8 +6,10 @@ is it the upper end of the interval of admissible quotients. There is no such
 greatest element under the existential contract.
 """
 from __future__ import annotations
+
 from ..dag.encoding import enc
 from .budget import Meter
+
 
 def coarsest_strict_partition(xs, operation_tables, observations, query_fields, causal_edges,
                               meter: Meter | None = None) -> dict:
@@ -48,7 +50,8 @@ def coarsest_strict_partition(xs, operation_tables, observations, query_fields, 
             groups[reference] = []
         for x in changed: groups.setdefault(signature(x), []).append(x)
         if len(groups) == 1: continue
-        def size(s): return len(groups[s]) + (clean if s == reference else 0)
+        def size(s, groups=groups, clean=clean, reference=reference):
+            return len(groups[s]) + (clean if s == reference else 0)
         keep = max(groups, key=size)
         if clean and keep != reference:
             groups[reference] += [x for x in members[b] if x not in changed]

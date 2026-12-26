@@ -1,12 +1,14 @@
 """Append-only local reference store for externally anchoring graph roots."""
 from __future__ import annotations
+
 import hashlib
 import sqlite3
-from ..witness.graph_integrity import GraphSnapshot, IntegrityManifest, verify_graph_snapshot
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
-from dataclasses import dataclass
+
 from ..dag.encoding import raw, u
+from ..witness.graph_integrity import GraphSnapshot, IntegrityManifest, verify_graph_snapshot
 
 ANCHOR_DOMAIN=b"STRUCTA-GRAPH-ANCHOR-RECORD-v1\0"
 ZERO_HASH="00"*32

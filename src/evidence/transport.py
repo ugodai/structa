@@ -5,10 +5,11 @@ adapter for deterministic tests. It deliberately provides no socket, peer
 identity, trust, consensus, or evidence-validation behavior.
 """
 from __future__ import annotations
+
+from collections import deque
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import Protocol, runtime_checkable
-from collections import deque
 
 MAGIC = b'STRUCTAN'
 PROTOCOL_VERSION = 1

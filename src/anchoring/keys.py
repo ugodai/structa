@@ -1,10 +1,19 @@
 """Anchor key lifecycle and threshold authorization."""
 from __future__ import annotations
+
 import hashlib
-from .checkpoints import AnchorCheckpoint, AnchorTrustStore, SignedAnchorCheckpoint, sign_anchor_checkpoint, verify_anchor_checkpoint, verify_signed_anchor_checkpoint
-from .anchor_store import ZERO_HASH, _digest
 from dataclasses import dataclass
+
 from ..dag.encoding import u
+from .anchor_store import ZERO_HASH, _digest
+from .checkpoints import (
+    AnchorCheckpoint,
+    AnchorTrustStore,
+    SignedAnchorCheckpoint,
+    sign_anchor_checkpoint,
+    verify_anchor_checkpoint,
+    verify_signed_anchor_checkpoint,
+)
 
 # Ed25519 checkpoint primitive. Registry state is caller-managed and must itself
 # be distributed/retained according to an explicit trust policy.

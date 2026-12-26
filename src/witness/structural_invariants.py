@@ -4,10 +4,13 @@ The built-in merge-only system preserves the carrier and can only coarsen
 partitions. Claims are conditional on this declared transformation contract.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Hashable
+
 from ..quotient.quotient_transition_graph import Partition, QuotientTransitionGraph
+
 
 @dataclass(frozen=True, slots=True)
 class TransformationSystem:
@@ -67,7 +70,6 @@ def is_partition_coarsening(source: Partition, target: Partition) -> bool:
     """True iff target is a coarsening of source over exactly the same carrier."""
     if carrier(source) != carrier(target):
         return False
-    source_block = {node: i for i, block in enumerate(source) for node in block}
     target_block = {node: i for i, block in enumerate(target) for node in block}
     # Every source block must be wholly contained in one target block.
     return all(len({target_block[n] for n in block}) == 1 for block in source)
@@ -78,7 +80,6 @@ def is_partition_refinement(source: Partition, target: Partition) -> bool:
     if carrier(source) != carrier(target):
         return False
     source_block = {node: i for i, block in enumerate(source) for node in block}
-    target_block = {node: i for i, block in enumerate(target) for node in block}
     return all(len({source_block[n] for n in block}) == 1 for block in target)
 
 

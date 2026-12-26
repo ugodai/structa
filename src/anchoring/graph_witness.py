@@ -4,11 +4,15 @@ The state is as trustworthy as its database. A deleted or rolled-back file makes
 the witness forget, and the first history seen for a graph is taken on trust.
 """
 from __future__ import annotations
+
 import sqlite3
+
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from .anchor_store import AnchorRecord, ZERO_HASH, anchor_record_hash
+
+from .anchor_store import ZERO_HASH, AnchorRecord, anchor_record_hash
 from .checkpoints import AnchorTrustStore, SignedAnchorCheckpoint, verify_signed_anchor_checkpoint
 from .graph_receipts import GraphReceipt, create_graph_receipt
+
 
 class WitnessRefusal(ValueError): pass
 

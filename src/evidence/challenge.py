@@ -1,7 +1,10 @@
 """Receiver-issued single-use challenges."""
 from __future__ import annotations
-import os, sqlite3
+
+import os
+import sqlite3
 from dataclasses import dataclass
+
 
 @dataclass(frozen=True, slots=True)
 class BundleExpectation:

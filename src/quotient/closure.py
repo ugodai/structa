@@ -4,7 +4,9 @@ Facts are only ever added, so the classes only ever merge: after any further
 calls to close(), the earlier equivalence is contained in the later one.
 """
 from __future__ import annotations
+
 from .budget import Meter
+
 
 class CongruenceClosure:
     def __init__(self):

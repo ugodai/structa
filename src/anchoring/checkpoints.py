@@ -1,9 +1,11 @@
 """Anchor checkpoints, fork comparison and signed checkpoints."""
 from __future__ import annotations
+
 import hashlib
-from .anchor_store import AnchorRecord, _digest, verify_anchor_history
 from dataclasses import dataclass
+
 from ..dag.encoding import raw, u
+from .anchor_store import AnchorRecord, _digest, verify_anchor_history
 from .context import CheckpointContext, encode_context
 
 # Independently retained checkpoints make rollback detection possible even when
@@ -209,8 +211,8 @@ def verify_signed_anchor_checkpoint(signed: SignedAnchorCheckpoint, trust_store:
         if hashlib.sha256(signed.public_key).hexdigest()!=signed.key_id: return False
         trusted=trust_store.resolve(signed.key_id)
         if trusted is None or trusted != signed.public_key: return False
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
         from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
         try:
             Ed25519PublicKey.from_public_bytes(trusted).verify(
                 signed.signature,_signed_checkpoint_message(signed.checkpoint,signed.key_id,signed.public_key))

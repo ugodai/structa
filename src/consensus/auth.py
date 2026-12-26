@@ -1,9 +1,8 @@
 """Fixed-member and client authorization policy for consensus commands."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
-
+from dataclasses import dataclass
 
 CLIENT_URI_PREFIX = "urn:structa:client:"
 

@@ -5,8 +5,10 @@ we test whether both maps descend and whether their induced quotient maps
 commute with composition. All checks are over explicit finite carriers.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import Hashable, Iterable, Mapping, Any
+from typing import Any, Hashable, Iterable, Mapping
+
 
 @dataclass(frozen=True, slots=True)
 class QuotientCompositionReport:

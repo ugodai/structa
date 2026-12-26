@@ -1,9 +1,10 @@
 """Durable per-node Raft hard state and log storage."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import sqlite3
+import threading
+from dataclasses import dataclass
 from typing import Iterable, Protocol
 
 from ..dag.encoding import enc
@@ -60,7 +61,10 @@ class SQLiteRaftStorage:
         ):
             raise ValueError("members must be a nonempty sequence of unique IDs")
         self._members = frozenset(member_ids)
-        self._db = sqlite3.connect(path, timeout=30, isolation_level=None)
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(
+            path, timeout=30, isolation_level=None, check_same_thread=False
+        )
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.execute(
@@ -125,28 +129,30 @@ class SQLiteRaftStorage:
             raise ValueError("Raft storage is missing hard state")
 
     def _transaction(self, operation) -> None:
-        self._db.execute("BEGIN IMMEDIATE")
-        try:
-            operation()
-            self._db.execute("COMMIT")
-        except Exception:
-            self._db.execute("ROLLBACK")
-            raise
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                operation()
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
 
     def load(self) -> PersistedRaftState:
-        row = self._db.execute(
-            "SELECT current_term, voted_for, commit_index "
-            "FROM hard_state WHERE singleton=1"
-        ).fetchone()
-        if row is None:
-            raise ValueError("Raft storage is missing hard state")
-        entries = tuple(
-            (index, term, command)
-            for index, term, command in self._db.execute(
-                "SELECT log_index, term, command FROM log_entries ORDER BY log_index"
+        with self._lock:
+            row = self._db.execute(
+                "SELECT current_term, voted_for, commit_index "
+                "FROM hard_state WHERE singleton=1"
+            ).fetchone()
+            if row is None:
+                raise ValueError("Raft storage is missing hard state")
+            entries = tuple(
+                (index, term, command)
+                for index, term, command in self._db.execute(
+                    "SELECT log_index, term, command FROM log_entries ORDER BY log_index"
+                )
             )
-        )
-        snapshot = self.load_snapshot()
+            snapshot = self.load_snapshot()
         first_expected = 0 if snapshot is None else snapshot.index + 1
         if any(
             index != first_expected + offset
@@ -291,10 +297,11 @@ class SQLiteRaftStorage:
         self._transaction(update)
 
     def load_snapshot(self) -> PersistedSnapshot | None:
-        row = self._db.execute(
-            "SELECT snapshot_index,snapshot_term,state "
-            "FROM snapshots WHERE singleton=1"
-        ).fetchone()
+        with self._lock:
+            row = self._db.execute(
+                "SELECT snapshot_index,snapshot_term,state "
+                "FROM snapshots WHERE singleton=1"
+            ).fetchone()
         if row is None:
             return None
         return PersistedSnapshot(row[0], row[1], row[2])
@@ -321,4 +328,5 @@ class SQLiteRaftStorage:
         self._transaction(update)
 
     def close(self) -> None:
-        self._db.close()
+        with self._lock:
+            self._db.close()

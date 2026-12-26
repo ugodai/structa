@@ -4,11 +4,14 @@ This module operates on a declared finite corpus and an explicit query contract.
 It does not infer a complete real-world event universe.
 """
 from __future__ import annotations
+
+import hashlib
 from dataclasses import dataclass
 from itertools import combinations
-from typing import Iterable, Mapping, Any
-import hashlib
+from typing import Any, Iterable, Mapping
+
 from .encoding import enc
+
 
 @dataclass(frozen=True, slots=True)
 class SufficiencyReport:
@@ -61,7 +64,6 @@ def minimal_sufficient_fields(records: Iterable[Mapping[str, Any]], query_fields
         if chosen is not None:
             break
     assert chosen is not None
-    signatures = tuple(_signature(r, chosen) for r in rows)
     class_count = len(set(full))
     manifest = enc({"query_fields": list(q), "sufficient_fields": list(chosen),
                     "corpus_signatures": sorted(set(full))})

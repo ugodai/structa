@@ -5,13 +5,21 @@ This module keeps no state: it does not stop a witness from signing two roots
 for one sequence, but verification reports it when both receipts are presented.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
 from ..dag.encoding import CanonicalEncodingError, u
 from .anchor_store import _digest
-from .checkpoints import (AnchorCheckpoint, AnchorTrustStore, SignedAnchorCheckpoint,
-    verify_anchor_checkpoint, verify_signed_anchor_checkpoint)
+from .checkpoints import (
+    AnchorCheckpoint,
+    AnchorTrustStore,
+    SignedAnchorCheckpoint,
+    verify_anchor_checkpoint,
+    verify_signed_anchor_checkpoint,
+)
 
 GRAPH_RECEIPT_DOMAIN = b'STRUCTA-GRAPH-WITNESS-RECEIPT-v2\0'
 

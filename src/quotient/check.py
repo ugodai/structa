@@ -1,6 +1,7 @@
 """Audit a finite model given as plain data: theta, optionally theta*, and
 optionally a proposed partition compared with both."""
 from __future__ import annotations
+
 from .budget import BUDGET_EXCEEDED, Budget, BudgetExceeded, Meter
 from .coarsest import coarsest_strict_partition
 from .minimal_quotient import CausalContract, decide_minimal_quotient

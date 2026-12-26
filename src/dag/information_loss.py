@@ -4,9 +4,11 @@ The results here are mathematical model checks over finite examples, not a
 proof of SHA-256 collision resistance or of facts about an external event world.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+
 import hashlib
-from .provenance import ProvenanceRecord, RECORD_DOMAIN
+from dataclasses import dataclass
+
+from .provenance import RECORD_DOMAIN, ProvenanceRecord
 
 
 @dataclass(frozen=True, slots=True)

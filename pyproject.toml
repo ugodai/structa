@@ -16,6 +16,7 @@ structa = "structa.cli:main"
 
 [project.optional-dependencies]
 test = ["pytest>=8", "hypothesis>=6.100"]
+dev = ["ruff>=0.8", "mypy>=1.14"]
 
 [tool.setuptools]
 packages = ["structa", "structa.dag", "structa.quotient", "structa.witness", "structa.anchoring", "structa.evidence", "structa.consensus"]
@@ -23,3 +24,20 @@ package-dir = { structa = "src" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E501", "E701", "E702", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/__init__.py" = ["F401"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_unused_ignores = true
+warn_redundant_casts = true
+ignore_missing_imports = true

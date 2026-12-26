@@ -5,23 +5,43 @@ accepted only for the graph, epoch, challenge and policy the receiver expects.
 Nothing here shows that the content is true. Protocol: docs/PROTOCOL.md.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
+
 from ..anchoring import checkpoints as cp
-from ..anchoring.context import CheckpointContext, dag_root
-from ..anchoring.graph_receipts import (GraphReceipt, encode_graph_receipt, decode_graph_receipt,
-    verify_graph_receipts)
+from ..anchoring.context import dag_root
+from ..anchoring.graph_receipts import (
+    GraphReceipt,
+    decode_graph_receipt,
+    encode_graph_receipt,
+    verify_graph_receipts,
+)
 from ..dag.encoding import CanonicalEncodingError, u
 from ..dag.nodes import digest
 from ..dag.verify import validate_node_encoding
-from ..quotient.relations import is_acyclic
 from ..quotient.budget import BUDGET_EXCEEDED, BudgetExceeded, StopPoint
-from .challenge import BundleExpectation, ChallengeStore
-from ..witness.graph_integrity import (GraphSnapshot, IntegrityManifest, encode_graph_snapshot,
-    decode_graph_snapshot, encode_integrity_manifest, decode_integrity_manifest, verify_graph_snapshot)
-from .spcp import MAX_PAYLOAD
 from ..quotient.minimal_quotient import CausalContract
-from .quotient_claim import (QuotientClaim, QuotientPolicy, encode_quotient_claim, decode_quotient_claim,
-    quotient_claim_digest, quotient_policy_hash, operation_coverage, check_quotient_claim)
+from ..quotient.relations import is_acyclic
+from ..witness.graph_integrity import (
+    GraphSnapshot,
+    IntegrityManifest,
+    decode_graph_snapshot,
+    decode_integrity_manifest,
+    encode_graph_snapshot,
+    encode_integrity_manifest,
+    verify_graph_snapshot,
+)
+from .challenge import BundleExpectation, ChallengeStore
+from .quotient_claim import (
+    QuotientClaim,
+    QuotientPolicy,
+    check_quotient_claim,
+    decode_quotient_claim,
+    encode_quotient_claim,
+    operation_coverage,
+    quotient_claim_digest,
+    quotient_policy_hash,
+)
 
 MAGIC = b'STRUCTA-EVIDENCE-BUNDLE\0\x03'
 MAX_BUNDLE_SIZE = (1 << 32) - 1  # chunkable SecureLink messages; length is 32-bit bounded

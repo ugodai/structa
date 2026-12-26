@@ -97,17 +97,27 @@ configured endpoint host, and the URI SAN must identify the member exactly.
 ## Managed runtime, snapshots, and authorization
 
 `RaftRuntime` owns a supervised node loop and randomized election timing.
-`RaftRuntimeConfig` defines the election range and heartbeat cadence; all timing
-is measured in ticks and the optional seed makes tests reproducible. The runtime
-delivers envelopes from the transport, sends node outboxes, rejects local
-proposals when the node is not leader, and shuts down through `stop()`.
+`RaftRuntimeConfig` defines the election range, heartbeat cadence, bounded
+per-tick receive batching (`max_messages_per_tick`), and optional periodic
+compaction (`snapshot_interval_entries`); all timing is measured in ticks and
+the optional seed makes tests reproducible. Node mutations and election state
+are serialized under a re-entrant lock, while transport I/O runs outside the
+lock so proposals do not block on receive timeouts. The runtime drains batches
+of envelopes from the transport, delivers node outboxes with warning logging
+and counters on send failures, rejects local proposals when the node is not
+leader, exposes thread-safe `status()` (`RuntimeStatus` / `RuntimeMetrics`) and
+`wait_for_commit(index, timeout)`, and shuts down through `stop()`.
 
-`SQLiteRaftStorage.save_snapshot()` stores a node's application-state bytes at
-the committed boundary. `create_snapshot()` records and compacts the committed
-prefix, while `load_snapshot()` plus retained suffix log entries restore state
-and replay only the suffix. `InstallSnapshot` carries the snapshot to lagging
-followers. This does not implement snapshot transfer scheduling, retention
-pruning, or automatic background compaction policies.
+`SQLiteRaftStorage` guards its connection with a re-entrant lock
+(`check_same_thread=False`) so the runtime thread and proposal callers can
+share one store safely within a single process. `save_snapshot()` stores a
+node's application-state bytes at the committed boundary. `create_snapshot()`
+records and compacts the committed prefix, while `load_snapshot()` plus
+retained suffix log entries restore state and replay only the suffix. When
+`snapshot_interval_entries` is set and the node has durable storage and a
+snapshot encoder, `RaftRuntime` triggers compaction automatically after the
+committed index advances by at least that many entries. `InstallSnapshot`
+carries the snapshot to lagging followers.
 
 `ClientAuthorization` is an allowlist for `principal -> actions` and optional
 certificate SHA-256 pins. `RaftRuntime.propose()` requires a verified
@@ -116,10 +126,10 @@ certificate chain validation; the authorization policy is responsible for
 member-to-action decisions and certificate pinning.
 
 `RaftTCPTransport.replace_tls_contexts()` hot-swaps server/client SSL contexts
-for certificate rotation. Deployment code must provide the new trust roots,
-peer certificates, and private keys and must coordinate overlap with the node
-identity. The transport does not implement key/certificate discovery or
-revocation.
+under a lock for certificate rotation. Deployment code must provide the new
+trust roots, peer certificates, and private keys and must coordinate overlap
+with the node identity. The transport does not implement key/certificate
+discovery or revocation.
 
 ## Not provided
 

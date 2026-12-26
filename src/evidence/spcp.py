@@ -4,15 +4,21 @@ This is a protocol primitive layer. It deliberately leaves peer discovery,
 network transport and Evidence semantics to their existing layers.
 """
 from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import sqlite3
+import struct
 from dataclasses import dataclass
-import hashlib, hmac, os, sqlite3, struct, time
+
 from cryptography.exceptions import InvalidSignature, InvalidTag
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand
-from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
+from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 HANDSHAKE=b'StructA-HANDSHAKE-v2'; KDF=b'StructA-KDF-v2'; KEYCONF=b'StructA-KEYCONF-v2'; AAD_DOMAIN=b'StructA-FRAME-AAD-v2'
 VERSION=0x0200

@@ -5,13 +5,22 @@ violates them, this implementation reports infeasibility rather than silently
 adding arbitrary extra merges.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Hashable, Iterable, Mapping
+
 from .budget import Meter
-from .gate import audit_partial_operation, audit_provenance_quotient
-from .relations import (congruence_closure, merged_pairs, operation_violations,
-    reachability_violations, is_acyclic, _successors, _components)
+from .gate import audit_provenance_quotient
+from .relations import (
+    _successors,
+    congruence_closure,
+    is_acyclic,
+    merged_pairs,
+    operation_violations,
+    reachability_violations,
+)
+
 
 class CausalContract(str, Enum):
     """STRICT: class members must have identical edges and reachability.

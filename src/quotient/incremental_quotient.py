@@ -4,14 +4,22 @@ The closure and its use lists persist across revisions. A full snapshot audit re
 available as a correctness oracle for this finite reference implementation.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+
 import threading
-from typing import Any, Hashable, Mapping, Iterable
-from .minimal_quotient import MinimalQuotientReport, CausalContract, audit_minimal_quotient, _reachability
-from .incremental_reachability import IncrementalReachability
-from .closure import CongruenceClosure
+from dataclasses import dataclass
+from typing import Any, Hashable, Iterable, Mapping
+
 from ..dag.commitment import mgq_commitment
+from .closure import CongruenceClosure
+from .incremental_reachability import IncrementalReachability
+from .minimal_quotient import (
+    CausalContract,
+    MinimalQuotientReport,
+    _reachability,
+    audit_minimal_quotient,
+)
 from .quotient_dynamics import QuotientDynamics, StructuralChange
+
 
 class RevisionConflict(RuntimeError):
     """A compare-and-set update was based on a stale revision."""
@@ -193,7 +201,7 @@ class IncrementalMGQ:
         if retraction_requested:
             self._closure=CongruenceClosure(); self._first_of_label={}
             for x in all_nodes: self._closure.add(x)
-            for name,part in parts.items():
+            for _name,part in parts.items():
                 first={}
                 for x,label in part.items():
                     self._closure.identify(first.setdefault(label,x),x)
@@ -311,7 +319,7 @@ class IncrementalMGQ:
             self._observations=dict(obs); self._queries=q; self._edges=set(edges)
             self._closure=CongruenceClosure(); self._first_of_label={}
             for node in nodes: self._closure.add(node)
-            for name,part in parts.items():
+            for _name,part in parts.items():
                 first={}
                 for node,label in part.items():
                     self._closure.identify(first.setdefault(label,node),node)

@@ -3,15 +3,22 @@
 No network transport or automatic source selection is performed here.
 """
 from __future__ import annotations
+
+import hashlib
+import json
 from dataclasses import dataclass
-import hashlib, json
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
 from cryptography.exceptions import InvalidSignature
-from ..dag.encoding import raw, u
-from ..anchoring.witness_receipts import WitnessReceipt, verify_witness_publication, WitnessPublication
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
 from ..anchoring.anchor_store import _digest
-from .witness_state import WitnessStateStore, ReplayConflict, _receipt_fingerprint
-from .recovery import snapshot_commitment
+from ..anchoring.witness_receipts import (
+    WitnessPublication,
+    WitnessReceipt,
+    verify_witness_publication,
+)
+from ..dag.encoding import raw, u
+from .witness_state import ReplayConflict, _receipt_fingerprint
 
 DELTA_DOMAIN=b'STRUCTA-WITNESS-DELTA-v1\0'
 

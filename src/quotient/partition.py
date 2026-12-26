@@ -1,6 +1,7 @@
 """What counts as a partition, and when two of them are the same one."""
 from __future__ import annotations
 
+
 class InvalidPartition(ValueError): pass
 
 def validate_partition(partition) -> None:

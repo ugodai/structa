@@ -4,8 +4,10 @@ An inserted edge updates only the predecessor x successor rectangle. This is
 exact for insertion-only graphs; deletions require rebuilding or another method.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Hashable, Iterable
+
 
 @dataclass(frozen=True, slots=True)
 class ReachabilityStats:

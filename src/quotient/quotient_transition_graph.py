@@ -4,9 +4,11 @@ Vertices identify semantic partitions, not MGQ revisions. Edges retain revision
 and transition metadata, so distinct histories may converge on one vertex.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+
 from collections import deque
+from dataclasses import dataclass
 from typing import Hashable
+
 from .partition import validate_partition
 
 Partition = tuple[tuple[Hashable, ...], ...]

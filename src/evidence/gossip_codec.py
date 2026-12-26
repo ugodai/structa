@@ -1,5 +1,6 @@
 """Strict canonical byte encoding for GossipBatch. Decoding does not verify signatures."""
 from __future__ import annotations
+
 from ..anchoring.anchor_store import _digest
 from ..anchoring.witness_receipts import WitnessReceipt
 from ..dag.encoding import CanonicalEncodingError, u

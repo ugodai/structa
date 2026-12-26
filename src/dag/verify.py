@@ -1,10 +1,12 @@
 """Full integrity audit for a StructA content-addressed DAG store."""
 from __future__ import annotations
+
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
-import unicodedata
-from .nodes import digest
-from .storage import MAGIC, CorruptStoreError, parse, parents_from, _u32
+
+from .storage import parse
+
 
 @dataclass(frozen=True, slots=True)
 class VerificationReport:

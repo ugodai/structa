@@ -4,9 +4,12 @@ All separation claims are explicitly relative to recorded edges. This module
 never infers impossibility in an unenumerated admissible transformation system.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
 from itertools import combinations
+
 from .quotient_transition_graph import QuotientTransitionGraph
+
 
 @dataclass(frozen=True, slots=True)
 class StructuralBranchReport:

@@ -1,12 +1,15 @@
 """Quotient transition graph whose edges require verified rewrite witnesses."""
 from __future__ import annotations
+
 from dataclasses import dataclass
-from ..quotient.quotient_transition_graph import QuotientTransitionGraph, QuotientTransition
+
 from ..quotient.partition import same_partition
+from ..quotient.quotient_transition_graph import QuotientTransitionGraph
 from .rewrite_witness import RewriteWitness, WitnessVerification, verify_witness
+from .state_encoding import partition_state_commitment
 from .structural_invariants import TransformationSystem
 from .witness_encoding import rewrite_witness_hash, witnessed_transition_commitment
-from .state_encoding import partition_state_commitment
+
 
 @dataclass(frozen=True, slots=True)
 class WitnessBackedTransition:
@@ -127,7 +130,7 @@ class WitnessBackedTransitionGraph:
         return GraphIntegrityReport(not errors,len(self.vertices),len(self._edges),tuple(errors))
 
     def export_snapshot(self):
-        from .graph_integrity import GraphSnapshot, SnapshotVertex, SnapshotEdge
+        from .graph_integrity import GraphSnapshot, SnapshotEdge, SnapshotVertex
         vertices=tuple(SnapshotVertex(v.vertex_id,v.partition) for v in self.vertices)
         edges=tuple(SnapshotEdge(e.source,e.target,e.revision,e.kind,e.witness) for e in self._edges)
         return GraphSnapshot(self.system,vertices,edges)

@@ -1,14 +1,23 @@
 """Canonical, signed witness-state snapshots and trusted-checkpoint recovery."""
 from __future__ import annotations
+
+import hashlib
+import json
 from dataclasses import dataclass
-import hashlib, json
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
 from cryptography.exceptions import InvalidSignature
-from ..dag.encoding import raw, u
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
 from ..anchoring.anchor_store import _digest
 from ..anchoring.witness_receipts import WitnessPublication, verify_witness_publication
-from .witness_state import (WitnessStateStore, ReplayConflict, PeerCursor, encode_stored_receipt,
-    decode_stored_receipt, _receipt_fingerprint)
+from ..dag.encoding import raw, u
+from .witness_state import (
+    PeerCursor,
+    WitnessStateStore,
+    _receipt_fingerprint,
+    decode_stored_receipt,
+    encode_stored_receipt,
+)
 
 SNAPSHOT_DOMAIN=b'STRUCTA-WITNESS-RECOVERY-SNAPSHOT-v1\0'
 

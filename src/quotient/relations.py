@@ -5,7 +5,9 @@ to EXHAUSTIVE_CARRIER; above it they hold at most MAX_WITNESSES counterexamples,
 one per failing group, because the full lists grow as the fourth power.
 """
 from __future__ import annotations
+
 from itertools import islice, product
+
 from .budget import Meter
 from .closure import CongruenceClosure
 

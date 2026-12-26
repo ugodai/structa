@@ -4,14 +4,17 @@ SQLite transactions provide atomic local persistence. This is not distributed
 consensus or a substitute for externally retained witness evidence.
 """
 from __future__ import annotations
-import hashlib, sqlite3
-from pathlib import Path
+
+import hashlib
+import sqlite3
 from dataclasses import dataclass
-from ..dag.encoding import raw, u
+from pathlib import Path
+
 from ..anchoring.anchor_store import _digest
 from ..anchoring.witness_receipts import WitnessReceipt
+from ..dag.encoding import raw, u
 from .gossip import GossipBatch
-from .gossip_codec import encode_gossip_batch, decode_gossip_batch
+from .gossip_codec import decode_gossip_batch, encode_gossip_batch
 
 EVENT_DOMAIN=b'STRUCTA-WITNESS-STATE-EVENT-v1\0'
 

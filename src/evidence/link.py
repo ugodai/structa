@@ -4,11 +4,13 @@ The message kind travels inside the encrypted payload. A link authenticates the
 peer only: signatures on the evidence it carries still need their own checks.
 """
 from __future__ import annotations
+
 import os
 import struct
 import time
-from .spcp import Initiator, Responder, SecureChannel, SPCPError, MAX_PAYLOAD
-from .transport import Frame, FrameError, MessageKind, Transport, encode_frame, decode_frame
+
+from .spcp import MAX_PAYLOAD, Initiator, Responder, SecureChannel, SPCPError
+from .transport import Frame, FrameError, MessageKind, Transport, decode_frame, encode_frame
 
 MAX_LINK_FRAME = MAX_PAYLOAD + 256
 APPLICATION_KINDS = (MessageKind.GOSSIP, MessageKind.SNAPSHOT, MessageKind.DELTA, MessageKind.ACK)

@@ -1,8 +1,10 @@
 """Canonical partition-state encoding and commitments."""
 from __future__ import annotations
-from ..quotient.partition import validate_partition
+
 import hashlib
-from ..dag.encoding import enc, raw, u
+
+from ..dag.encoding import enc, u
+from ..quotient.partition import validate_partition
 
 STATE_MAGIC = b"STRUCTA-PARTITION-STATE\0"
 STATE_VERSION = 1

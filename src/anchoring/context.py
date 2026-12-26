@@ -1,7 +1,9 @@
 """What a checkpoint is for: one policy, one DAG, one epoch, one challenge."""
 from __future__ import annotations
+
 import hashlib
 from dataclasses import dataclass
+
 from ..dag.encoding import CanonicalEncodingError, u
 
 DAG_ROOT_DOMAIN = b'STRUCTA-DAG-ROOT-v1\0'

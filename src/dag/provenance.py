@@ -5,11 +5,15 @@ additional explanatory provenance externally; it deliberately does not claim
 that a local archive can prove that no real-world event was omitted.
 """
 from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-import hashlib, json, os, tempfile
+
 from .encoding import enc
-from .nodes import digest
 from .storage import CorruptStoreError
 
 RECORD_DOMAIN=b'STRUCTA-PROVENANCE-RECORD-v1\0'
@@ -83,8 +87,8 @@ class ProvenanceArchive:
         try:
             with os.fdopen(fd,'wb') as f: f.write(payload); f.flush(); os.fsync(f.fileno())
             try: os.link(tmp,target)
-            except FileExistsError:
-                if target.read_bytes()!=payload: raise ValueError('event_id collision/conflicting record')
+            except FileExistsError as err:
+                if target.read_bytes()!=payload: raise ValueError('event_id collision/conflicting record') from err
         finally:
             if os.path.exists(tmp): os.unlink(tmp)
         return record.record_digest

@@ -1,5 +1,12 @@
 """Consensus protocol prototypes."""
 
+from .auth import (
+    CLIENT_URI_PREFIX,
+    AuthorizationError,
+    ClientAuthorization,
+    ClientIdentity,
+)
+from .mgq import MGQCommand, MGQCommandResult, MGQStateMachine
 from .raft import (
     AppendEntries,
     AppendResponse,
@@ -15,14 +22,7 @@ from .raft import (
     Role,
     VoteResponse,
 )
-from .auth import (
-    AuthorizationError,
-    CLIENT_URI_PREFIX,
-    ClientAuthorization,
-    ClientIdentity,
-)
-from .runtime import RaftRuntime, RaftRuntimeConfig
-from .mgq import MGQCommand, MGQCommandResult, MGQStateMachine
+from .runtime import RaftRuntime, RaftRuntimeConfig, RuntimeMetrics, RuntimeStatus
 from .storage import PersistedRaftState, RaftStorage, SQLiteRaftStorage
 from .transport import (
     RaftTCPTransport,
@@ -61,4 +61,6 @@ __all__ = [
     "ClientIdentity",
     "RaftRuntime",
     "RaftRuntimeConfig",
+    "RuntimeMetrics",
+    "RuntimeStatus",
 ]

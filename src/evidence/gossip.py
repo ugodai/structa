@@ -4,13 +4,20 @@ This module defines signed protocol messages and local reconciliation; it does
 not implement sockets, peer discovery, scheduling, or consensus.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+
 import hashlib
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from dataclasses import dataclass
+
 from cryptography.exceptions import InvalidSignature
-from ..dag.encoding import raw, u
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
 from ..anchoring.anchor_store import _digest
-from ..anchoring.witness_receipts import WitnessReceipt, WitnessPublication, verify_witness_publication
+from ..anchoring.witness_receipts import (
+    WitnessPublication,
+    WitnessReceipt,
+    verify_witness_publication,
+)
+from ..dag.encoding import raw, u
 
 ANNOUNCEMENT_DOMAIN = b"STRUCTA-WITNESS-ANCHOR-ANNOUNCEMENT-v1\0"
 EVIDENCE_DOMAIN = b"STRUCTA-WITNESS-EVIDENCE-BUNDLE-v1\0"

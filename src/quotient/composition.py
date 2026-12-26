@@ -5,10 +5,13 @@ cross-fragment operations and causal links. It is a finite executable audit,
 not a universal result for arbitrary distributed systems.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Any, Hashable, Iterable, Mapping
+
 from .gate import audit_partial_operation, audit_provenance_quotient
-from .relations import reachability_violations, merged_pairs
+from .relations import reachability_violations
+
 
 @dataclass(frozen=True, slots=True)
 class CompositionAudit:

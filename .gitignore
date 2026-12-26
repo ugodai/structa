@@ -7,3 +7,7 @@ __pycache__/
 build/
 /formal/.lake/
 .hypothesis/
+.venv/
+.ruff_cache/
+.mypy_cache/
+.DS_Store

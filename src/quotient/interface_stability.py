@@ -1,9 +1,12 @@
 """Interface-generated equivalence closure and stability audits (finite models)."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Any, Hashable, Iterable, Mapping
+
 from .gate import audit_partial_operation, audit_provenance_quotient
-from .relations import reachability_violations, merged_pairs
+from .relations import merged_pairs, reachability_violations
+
 
 @dataclass(frozen=True, slots=True)
 class InterfaceStabilityReport:

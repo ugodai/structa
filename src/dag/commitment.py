@@ -6,9 +6,11 @@ partition labels must belong to that domain. No repr(), pickle, locale, or hash(
 participates in the encoding.
 """
 from __future__ import annotations
+
 import hashlib
 import unicodedata
-from .encoding import enc, dec, u, raw, CanonicalEncodingError
+
+from .encoding import CanonicalEncodingError, dec, enc, raw, u
 
 MAGIC=b'STRUCTA-MGQ-STATE\0'
 VERSION=1

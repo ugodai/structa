@@ -1,8 +1,8 @@
 """Canonical Raft commands and deterministic MGQ state-machine application."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
+from dataclasses import dataclass
 from typing import Any, Hashable, Iterable, Mapping
 
 from ..dag.encoding import CanonicalEncodingError, dec, enc

@@ -1,5 +1,6 @@
 """Explicit work limits. Running out is its own outcome, never a verdict."""
 from __future__ import annotations
+
 from dataclasses import asdict, dataclass
 
 BUDGET_EXCEEDED = 'BUDGET_EXCEEDED'

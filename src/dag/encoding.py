@@ -1,4 +1,6 @@
 import unicodedata
+
+
 class CanonicalEncodingError(ValueError): pass
 def u(n,bits):
     if isinstance(n,bool) or not isinstance(n,int) or not 0<=n<(1<<bits): raise CanonicalEncodingError(f'u{bits} out of range')

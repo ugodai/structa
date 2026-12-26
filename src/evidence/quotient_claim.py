@@ -5,12 +5,14 @@ edges from the DAG. The claim is bound to the graph root through the claim_diges
 field of the rewrite witnesses that realise it. Canonical form: docs/PROTOCOL.md.
 """
 from __future__ import annotations
+
 import hashlib
 from dataclasses import dataclass
 from typing import Callable, Mapping
+
 from ..dag.encoding import CanonicalEncodingError, u
-from ..quotient.minimal_quotient import CausalContract, decide_minimal_quotient
 from ..quotient.budget import Budget, Meter
+from ..quotient.minimal_quotient import CausalContract, decide_minimal_quotient
 
 DEFAULT_BUDGET = Budget()
 

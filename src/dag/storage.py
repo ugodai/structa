@@ -1,7 +1,11 @@
 """Append-only content-addressed DAG store (local filesystem reference)."""
+import os
+import struct
+import tempfile
 from pathlib import Path
-import os,tempfile,struct
-from .nodes import Node, Atom, Genesis, Operation, digest
+
+from .nodes import Atom, Genesis, Operation, digest
+
 MAGIC=b'STRUCTADAG1\0'
 class StoreError(Exception):pass
 class MissingParentError(StoreError):pass
@@ -86,9 +90,9 @@ class DagStore:
         try:
             with os.fdopen(fd,'wb') as f:f.write(record(d,ps,b));f.flush();os.fsync(f.fileno())
             try:os.link(tmp,target)
-            except FileExistsError:
+            except FileExistsError as err:
                 od,op,ob=parse(target.read_bytes())
-                if (od,op,ob)!=(d,ps,b):raise CorruptStoreError('conflicting content-address record')
+                if (od,op,ob)!=(d,ps,b):raise CorruptStoreError('conflicting content-address record') from err
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
         self._index[d]=ps;return d

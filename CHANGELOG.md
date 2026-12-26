@@ -1575,6 +1575,18 @@ The Lean model is generic over the carrier and partial operations; it does not
 verify the Python implementation or the completeness of model inputs. CI builds
 the proof library and audits its declarations for unapproved axioms.
 
+## Unreleased — fixed-membership Raft MGQ consensus prototype
+
+Added a deterministic in-process Raft simulation with leader election,
+log replication, majority commit, partition/heal testing, and log conflict
+repair. Canonically encoded MGQ commands support append, merge, retract and
+rollback; request IDs are idempotent per state-machine replica.
+
+This is crash-fault only, fixed-membership, and volatile. It has no durable
+term/vote/log, restart recovery, network transport, peer authentication,
+snapshotting, or production-read consistency API. It is a protocol prototype,
+not a production consensus service. See `docs/CONSENSUS.md`.
+
 ## Unreleased — transactional retractions, rollback and consensus encoding
 
 `IncrementalMGQ` now supports explicit node/fact retraction and rollback to a

@@ -1,9 +1,11 @@
 import pytest
+import time
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from structa import *
 from structa.dag.encoding import CanonicalEncodingError
 from structa.evidence.gossip import AnchorAnnouncement, GossipBatch, create_anchor_announcement, verify_announcement
+from structa.evidence import link as L
 from structa.anchoring.witness_receipts import WitnessReceipt
 
 def pub(k): return k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
@@ -43,6 +45,82 @@ def test_payload_larger_than_one_mebibyte_is_chunked(links):
     assert len(inbox._inbox) > 1
     assert all(len(frame) <= (1 << 20) + 256 for frame in inbox._inbox)
     assert bob.receive() == (MessageKind.SNAPSHOT, payload)
+
+def test_chunk_payload_bound_and_exact_boundaries(links):
+    alice, bob, inbox = links
+    direct = b'd' * ((1 << 20) - 1)
+    alice.send(MessageKind.GOSSIP, direct)
+    assert len(inbox._inbox) == 1
+    assert bob.receive()[1] == direct
+
+    with pytest.raises(FrameError):
+        alice.send(MessageKind.GOSSIP, b'x' * (L.MAX_CHUNKED_PAYLOAD + 1))
+
+def test_rejects_malformed_chunk_metadata(links):
+    alice, bob, _ = links
+    total = L.MAX_CHUNK_PAYLOAD * 2
+    transfer_id = b't' * 16
+    bad_count = L.CHUNK_HEADER.pack(
+        transfer_id, int(MessageKind.SNAPSHOT), 0, 1, total)
+    alice._send_sealed(bytes((MessageKind.CHUNK,)) + bad_count + b'x' * L.MAX_CHUNK_PAYLOAD)
+    with pytest.raises(SPCPError, match='invalid chunk metadata'):
+        bob.receive()
+
+def test_rejects_wrong_chunk_size(links):
+    alice, bob, _ = links
+    total = L.MAX_CHUNK_PAYLOAD * 2
+    transfer_id = b's' * 16
+    header = L.CHUNK_HEADER.pack(
+        transfer_id, int(MessageKind.SNAPSHOT), 0, 2, total)
+    alice._send_sealed(bytes((MessageKind.CHUNK,)) + header + b'x')
+    with pytest.raises(SPCPError, match='chunk exceeds configured maximum'):
+        bob.receive()
+
+def test_duplicate_chunk_is_rejected(links):
+    alice, bob, _ = links
+    total = L.MAX_CHUNK_PAYLOAD * 2
+    transfer_id = b'd' * 16
+    header = L.CHUNK_HEADER.pack(
+        transfer_id, int(MessageKind.SNAPSHOT), 0, 2, total)
+    chunk = b'x' * L.MAX_CHUNK_PAYLOAD
+    alice._send_sealed(bytes((MessageKind.CHUNK,)) + header + chunk)
+    alice._send_sealed(bytes((MessageKind.CHUNK,)) + header + chunk)
+    with pytest.raises(SPCPError, match='duplicate chunk'):
+        bob.receive()
+
+def test_chunk_transfer_limit_is_enforced(links):
+    alice, bob, _ = links
+    for i in range(L.MAX_INCOMPLETE_CHUNK_TRANSFERS):
+        bob._incoming_chunks[(b'i' + i.to_bytes(15, 'big'))] = (
+            MessageKind.SNAPSHOT, 2, L.MAX_CHUNK_PAYLOAD * 2,
+            [b'', b''], time.monotonic())
+    transfer_id = b'z' * 16
+    total = L.MAX_CHUNK_PAYLOAD * 2
+    header = L.CHUNK_HEADER.pack(
+        transfer_id, int(MessageKind.SNAPSHOT), 0, 2, total)
+    alice._send_sealed(bytes((MessageKind.CHUNK,)) + header +
+                       b'x' * L.MAX_CHUNK_PAYLOAD)
+    with pytest.raises(SPCPError, match='too many incomplete'):
+        bob.receive()
+
+def test_expired_chunk_transfer_is_pruned(links):
+    alice, bob, _ = links
+    transfer_id = b'e' * 16
+    total = L.MAX_CHUNK_PAYLOAD * 2
+    bob._incoming_chunks[b'e' * 16] = (
+        MessageKind.SNAPSHOT, 2, total,
+        [b'', b''], time.monotonic() - L.CHUNK_TRANSFER_TIMEOUT_SECONDS - 1)
+    first = L.CHUNK_HEADER.pack(
+        transfer_id, int(MessageKind.SNAPSHOT), 0, 2, total)
+    second = L.CHUNK_HEADER.pack(
+        transfer_id, int(MessageKind.SNAPSHOT), 1, 2, total)
+    alice._send_sealed(bytes((MessageKind.CHUNK,)) + first +
+                       b'a' * L.MAX_CHUNK_PAYLOAD)
+    alice._send_sealed(bytes((MessageKind.CHUNK,)) + second +
+                       b'b' * L.MAX_CHUNK_PAYLOAD)
+    payload = b'a' * L.MAX_CHUNK_PAYLOAD + b'b' * L.MAX_CHUNK_PAYLOAD
+    assert bob.receive() == (MessageKind.SNAPSHOT, payload)
+
 
 def test_tampered_and_replayed_frames_rejected(links):
     alice, bob, inbox = links

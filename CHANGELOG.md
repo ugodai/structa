@@ -1580,12 +1580,39 @@ the proof library and audits its declarations for unapproved axioms.
 Added a deterministic in-process Raft simulation with leader election,
 log replication, majority commit, partition/heal testing, and log conflict
 repair. Canonically encoded MGQ commands support append, merge, retract and
-rollback; request IDs are idempotent per state-machine replica.
+rollback; request IDs are idempotent per state-machine replica. Optional
+SQLite-backed persistence, restart recovery, and a mutual-TLS TCP peer transport
+are described in the subsequent unreleased entry.
 
-This is crash-fault only, fixed-membership, and volatile. It has no durable
-term/vote/log, restart recovery, network transport, peer authentication,
-snapshotting, or production-read consistency API. It is a protocol prototype,
-not a production consensus service. See `docs/CONSENSUS.md`.
+This remains crash-fault only, fixed-membership, and lacks snapshotting,
+membership changes, and production-read consistency APIs. It is a protocol
+prototype, not a production consensus service. See `docs/CONSENSUS.md`.
+
+## Unreleased — Raft persistence and mutual-TLS transport
+
+Added per-node SQLite persistence for Raft term/vote, log entries, and commit
+index, with startup recovery that replays committed commands. Added bounded
+canonical TCP framing and mutual-TLS peer authentication bound to fixed member
+IDs in URI SANs. The transport leaves protocol scheduling and state-machine
+calls to the application.
+
+This improves durability and peer authentication but does not make the prototype
+production-ready: membership changes, automated snapshot scheduling and
+retention, certificate lifecycle automation, client transport integration,
+and production operations remain outstanding. See `docs/CONSENSUS.md`.
+
+## Unreleased — managed Raft runtime and authorization primitives
+
+Added a supervised Raft runtime with randomized election ranges, heartbeat
+cadence, transport delivery, proposal serialization, and graceful shutdown.
+Added committed-state snapshots, log-prefix compaction, snapshot recovery, and
+`InstallSnapshot` wire framing. Added client certificate identity extraction,
+allowlist/RBAC authorization, certificate pins, and runtime TLS-context hot
+swap for peer certificate rotation.
+
+These features are building blocks, not a production deployment: snapshot
+retention and scheduling, full install-snapshot leader selection, certificate
+automation/revocation, and client transport integration remain operational work.
 
 ## Unreleased — transactional retractions, rollback and consensus encoding
 

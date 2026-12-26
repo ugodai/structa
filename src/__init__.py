@@ -48,6 +48,10 @@ from .evidence.link import SecureLink, LinkInitiator, LinkResponder
 from .consensus import (RaftCluster, RaftNode, Role, RaftError, NotLeader,
     ConsensusInvariantError, LogEntry, RequestVote, VoteResponse, AppendEntries,
     AppendResponse, Envelope, MGQCommand, MGQCommandResult, MGQStateMachine)
+from .consensus import (PersistedRaftState, RaftStorage, SQLiteRaftStorage,
+    RaftTCPTransport, RaftTransportError, decode_raft_envelope, encode_raft_envelope)
+from .consensus import (AuthorizationError, ClientAuthorization, ClientIdentity,
+    RaftRuntime, RaftRuntimeConfig, InstallSnapshot)
 
 from .anchoring.graph_receipts import (GraphReceipt, GraphReceiptVerification, create_graph_receipt,
     verify_graph_receipts, encode_graph_receipt, decode_graph_receipt)

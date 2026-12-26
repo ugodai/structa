@@ -29,7 +29,7 @@ See [how StructA relates to quotient-gate](docs/QUOTIENT-GATE.md).
 - **SPCP v2.0.** Three-message authenticated handshake (X25519, Ed25519, HKDF-SHA256) with ChaCha20-Poly1305 frames.
 - **Secure link.** Gossip batches over SPCP on a message transport (in-memory adapter only).
 - **Evidence bundle.** DAG nodes, graph, checkpoint and witness receipts, bound to one policy and challenge ([protocol](docs/PROTOCOL.md)).
-- **Consensus prototype.** Fixed-membership crash-fault Raft simulation with canonical MGQ append, merge, retract and rollback commands ([scope and limits](docs/CONSENSUS.md)).
+- **Consensus prototype.** Fixed-membership crash-fault Raft with randomized managed runtime timers, SQLite snapshot/log recovery, bounded TCP/mutual-TLS peer transport, and client RBAC authorization ([scope and limits](docs/CONSENSUS.md)).
 
 ## Installation
 
@@ -93,7 +93,7 @@ print(bob_channel.decrypt(frame))     # b'hello'
 | [`src/witness/`](src/witness/) | Witnessed graph: rewrite witnesses, transition graph and invariant checks. |
 | [`src/anchoring/`](src/anchoring/) | Anchoring and governance: external root commitments, trust and history. |
 | [`src/evidence/`](src/evidence/) | Evidence transport and recovery: authentication, exchange and replay protection. |
-| [`src/consensus/`](src/consensus/) | Deterministic fixed-membership Raft prototype and MGQ state-machine commands. |
+| [`src/consensus/`](src/consensus/) | Fixed-membership Raft prototype, SQLite recovery, mutual-TLS peer transport, and MGQ commands. |
 | [`tests/`](tests/) | Test suite |
 | [`formal/`](formal/) | Lean 4 formalization of T1–T3 and reproducible proof build. |
 | [`examples/end_to_end.py`](examples/end_to_end.py) | DAG to recovery walkthrough, with known gaps marked |
@@ -132,8 +132,10 @@ See [`docs/MATH.md`](docs/MATH.md) for definitions and assumptions.
   compare-and-set revisions for concurrent writers. This remains an in-process
   reference store; it is not a distributed consensus or durable transaction protocol.
 - The Python quotient implementation works on finite, explicitly declared models.
-- Raft is an in-process crash-fault prototype with volatile state, no wire
-  transport, and no restart recovery; it is not production distributed consensus.
+- Raft remains a fixed-membership crash-fault prototype: SQLite persistence and
+  mutual-TLS peer transport are available, but snapshots, membership changes,
+  automated runtime management, client authentication, and production
+  operational guarantees are not.
 - Integrity checks do not prove that recorded provenance is true or complete.
 - SPCP has no automated rekey, network transport or denial-of-service protection, and peer IDs are sent in clear text.
 

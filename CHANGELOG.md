@@ -1548,3 +1548,13 @@ Adds property-based tests (Hypothesis, new test dependency) comparing a naive
 fixed point with the worklist and incremental union-find on random partial
 tables and graphs with cycles and self-loops, plus exhaustive five-element
 checks. `STRUCTA_EXAMPLES` sets a deeper run.
+
+## Unreleased — bundle protocol v3
+
+Breaking. The claim digest is a typed witness field (witness encoding v2) and the
+claim encoding is canonical v2. Checkpoints can carry a context (policy hash, DAG
+root, epoch, nonce), which bundles require; graph receipts v2 sign the checkpoint
+hash. `verify_evidence_bundle` now requires a policy and an expected context, and
+reports `structure_valid`, `admissible` and `policy_coverage`. A required
+operation with no node is no longer silently accepted. Adds `ChallengeStore`.
+Specification: `docs/PROTOCOL.md`.

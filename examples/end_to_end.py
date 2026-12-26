@@ -35,6 +35,9 @@ def observe(encoded):
     size = int.from_bytes(encoded[3:7], 'big')
     return {'type': encoded[7:7 + size].decode('utf-8')}
 
+def receiver_policy():
+    return QuotientPolicy(observe, ('type',), policy_id='example.atom-type/1')
+
 def build_graph(dag_dir):
     store = DagStore(dag_dir)
     store.put(Genesis.create(parameters={'run': 'example'}))
@@ -58,7 +61,7 @@ def build_graph(dag_dir):
     graph = WitnessBackedTransitionGraph(system)
     source, target = graph.add_vertex(before), graph.add_vertex(after)
     result = graph.add_transition(source, target, 1, 'merge', 'example',
-                                  create_witness(before, after, system, quotient_rationale(claim)))
+                                  create_witness(before, after, system, 'same view', quotient_claim_digest(claim)))
     require(result.accepted and graph.audit().valid, 'witnessed transition rejected')
     return store, graph.export_snapshot(), graph.integrity_manifest(), claim
 
@@ -82,7 +85,12 @@ def run(work: Path) -> dict:
     store, snapshot, manifest, claim = build_graph(work / 'dag')
     anchors = SQLiteAnchorStore(work / 'anchors.db')
     record = anchors.append('example-graph', manifest)
-    signed = cp.sign_anchor_checkpoint(cp.create_anchor_checkpoint(record), anchor_key)
+    # Bob challenges first; Alice signs for this policy, DAG, epoch and nonce only
+    challenges = ChallengeStore(work / 'challenges.db')
+    expect = challenges.issue('example-graph', 1)
+    context = CheckpointContext(quotient_policy_hash(receiver_policy()), bundle_dag_root(store, snapshot),
+                                expect.epoch, expect.nonce)
+    signed = cp.sign_anchor_checkpoint(cp.create_anchor_checkpoint(record, context), anchor_key)
     batch = witness_evidence(witnesses)
     trusted_anchor = cp.AnchorTrustStore.from_public_keys([public(anchor_key)])
     graph_receipts = []
@@ -105,8 +113,7 @@ def run(work: Path) -> dict:
     kind, payload = bob.receive()
     require(kind is MessageKind.SNAPSHOT, 'expected snapshot')
     checked = verify_evidence_bundle(payload, cp.AnchorTrustStore.from_public_keys([public(anchor_key)]),
-        witness_keys, minimum_witnesses=2,
-        quotient_policy=QuotientPolicy(observe, ('type',)))
+        witness_keys, receiver_policy(), expect, minimum_witnesses=2, challenges=challenges)
     require(checked.valid, f'bad bundle: {checked.errors}')
 
     kind, payload = bob.receive()
@@ -126,7 +133,7 @@ def run(work: Path) -> dict:
     require(result.valid and result.receipts_verified, f'recovery failed: {result.reason}')
     require(restored.signed_receipts() == state.signed_receipts(), 'restored receipts differ')
 
-    for closable in (alice, bob, *stores, state, restored):
+    for closable in (alice, bob, *stores, state, restored, challenges):
         if hasattr(closable, 'close'): closable.close()
     return {'graph_root': checked.checkpoint.graph_root, 'receipts': len(gossip.receipts), 'restored': True}
 

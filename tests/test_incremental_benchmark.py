@@ -437,15 +437,15 @@ def test_witnessed_transition_commitment_rejects_malformed_endpoint_commitments(
         witnessed_transition_commitment('not-a-hash',w,'00'*32)
 
 
-def test_rewrite_witness_v1_golden_vectors():
+def test_rewrite_witness_v2_golden_vectors():
     from structa.witness.rewrite_witness import create_witness
     from structa.witness.structural_invariants import TransformationSystem
     from structa.witness.witness_encoding import encode_rewrite_witness, rewrite_witness_hash, witnessed_transition_commitment
     witness=create_witness((('a',),('b',)),(('a','b'),),
                            TransformationSystem.merge_only(),'merge')
-    assert rewrite_witness_hash(witness).hex() == 'af267819684b706f58c72edbcf3f5ad93dfae3b5772d01113b70345a6c365d45'
-    assert witnessed_transition_commitment('00'*32,witness,'11'*32) == '5a74e1eef987c3795a6190bced4694145ab765a4547c03e7239dc579445130fb'
-    assert encode_rewrite_witness(witness).startswith(b'STRUCTA-REWRITE-WITNESS\0\x00\x01')
+    assert rewrite_witness_hash(witness).hex() == '98d8f5ee724f6be0f688790241dd3aaa398eb70ffdcbc4f62e71695c4b7785be'
+    assert witnessed_transition_commitment('00'*32,witness,'11'*32) == 'ea18e4f331981bb07bfcd45d226b6ba83b97467575f032f4aaea2915d9b24924'
+    assert encode_rewrite_witness(witness).startswith(b'STRUCTA-REWRITE-WITNESS\0\x00\x02')
 
 
 def test_witness_graph_detects_tampered_transition_commitment():
@@ -524,7 +524,7 @@ def test_graph_snapshot_manifest_independent_verification_and_golden_root():
     result=verify_graph_snapshot(snapshot,manifest)
     assert result.valid
     assert result.graph_root==manifest.graph_root
-    assert manifest.graph_root=='7db4d15f3654f5f1c4ec2cf625a9a36be55fd6f2a9b11669cd372bfed76e0e5c'
+    assert manifest.graph_root=='1a74ce58257b5b098708deec96bd434d2bad52a0ded1ccc5d45b2823ff6338e2'
 
 
 def test_independent_graph_verifier_detects_snapshot_and_manifest_corruption():

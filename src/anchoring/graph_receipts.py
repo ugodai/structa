@@ -13,7 +13,7 @@ from .anchor_store import _digest
 from .checkpoints import (AnchorCheckpoint, AnchorTrustStore, SignedAnchorCheckpoint,
     verify_anchor_checkpoint, verify_signed_anchor_checkpoint)
 
-GRAPH_RECEIPT_DOMAIN = b'STRUCTA-GRAPH-WITNESS-RECEIPT-v1\0'
+GRAPH_RECEIPT_DOMAIN = b'STRUCTA-GRAPH-WITNESS-RECEIPT-v2\0'
 
 @dataclass(frozen=True, slots=True)
 class GraphReceipt:
@@ -23,6 +23,7 @@ class GraphReceipt:
     record_hash: str
     graph_root: str
     snapshot_hash: str
+    checkpoint_hash: str
     signature: bytes
 
 @dataclass(frozen=True, slots=True)
@@ -41,14 +42,16 @@ def _text(s):
 
 def _message(r):
     return (GRAPH_RECEIPT_DOMAIN + _text(r.witness_id) + _text(r.graph_id) + u(r.sequence, 64) +
-            _digest(r.record_hash) + _digest(r.graph_root) + _digest(r.snapshot_hash))
+            _digest(r.record_hash) + _digest(r.graph_root) + _digest(r.snapshot_hash) +
+            _digest(r.checkpoint_hash))
 
 def create_graph_receipt(signed: SignedAnchorCheckpoint, anchor_trust: AnchorTrustStore,
                          witness_id: str, private_key: Ed25519PrivateKey) -> GraphReceipt:
     if not verify_signed_anchor_checkpoint(signed, anchor_trust): raise ValueError('untrusted checkpoint')
     if not witness_id: raise ValueError('invalid witness ID')
     c = signed.checkpoint
-    fields = (witness_id, c.graph_id, c.sequence, c.record_hash, c.graph_root, c.snapshot_hash)
+    fields = (witness_id, c.graph_id, c.sequence, c.record_hash, c.graph_root, c.snapshot_hash,
+              c.checkpoint_hash)
     return GraphReceipt(*fields, private_key.sign(_message(GraphReceipt(*fields, b''))))
 
 def verify_graph_receipts(checkpoint: AnchorCheckpoint, receipts: tuple[GraphReceipt, ...],
@@ -68,6 +71,8 @@ def verify_graph_receipts(checkpoint: AnchorCheckpoint, receipts: tuple[GraphRec
             unrelated.add(r.witness_id)
         elif (r.record_hash, r.graph_root, r.snapshot_hash) != expected:
             conflicting.add(r.witness_id)
+        elif r.checkpoint_hash != checkpoint.checkpoint_hash:
+            unrelated.add(r.witness_id)  # same graph state, signed for another context
         else:
             accepted.add(r.witness_id)
     # an ID is rejected for a signed but unrelated receipt, or for having nothing validly signed
@@ -96,7 +101,7 @@ def decode_graph_receipt(data: bytes) -> GraphReceipt:
             return data[pos - n:pos]
         def text(): return take(int.from_bytes(take(2), 'big')).decode('utf-8')
         r = GraphReceipt(text(), text(), int.from_bytes(take(8), 'big'),
-                         take(32).hex(), take(32).hex(), take(32).hex(), take(64))
+                         take(32).hex(), take(32).hex(), take(32).hex(), take(32).hex(), take(64))
         if pos != len(data): raise ValueError
     except ValueError as e: raise CanonicalEncodingError('invalid graph receipt') from e
     return r

@@ -1,0 +1,71 @@
+# Evidence bundle protocol (v3)
+
+All integers are unsigned big-endian. `H` is SHA-256. Signatures are Ed25519.
+`name` is a `u16` length followed by UTF-8 bytes.
+
+## 1. Quotient claim
+
+`claim_digest = H(claim)`, where `claim` is, in this order:
+
+1. magic `STRUCTA-QUOTIENT-CLAIM\0\x02`;
+2. **E0**: `u16` count, then partitions sorted by name. Each: `name`, `u16` block
+   count, blocks sorted, each a `u16` size and its 32-byte digests sorted;
+3. **tables**: `u16` count, then sorted by name. Each: `name`, `u32` row count,
+   rows `left || right || result` sorted by `(left, right)`.
+
+Canonical rules: blocks have at least two elements and are disjoint within a
+partition; partitions without blocks and undefined rows are omitted; names and
+row keys are unique. A decoder re-encodes and requires identical bytes. A named
+table with no rows is kept: it is an operation defined nowhere.
+
+## 2. Chain from claim to signatures
+
+```
+claim_digest
+  -> rewrite witness field claim_digest        (witness encoding v2)
+  -> w = H(domain || witness)
+  -> t = H(domain || s(before) || w || s(after))
+  -> graph_root = H(domain || snapshot hash || all s || all w || all t)
+  -> checkpoint_hash                           (covers graph_root and context)
+  -> anchor signature and witness receipts
+```
+
+Every rewrite touching a merged vertex must carry the digest, every merged vertex
+must be reached by such a rewrite, and at least one rewrite must carry it. Free
+text such as `rationale` is not a binding.
+
+## 3. Context
+
+The checkpoint carries, in this order: `policy_hash`, `dag_root`, `epoch` (`u64`),
+`nonce` (32 bytes).
+
+- `policy_hash = H("STRUCTA-QUOTIENT-POLICY-v1\0" || name(policy_id) ||
+  query fields || required operations || name(contract))`; each list is a `u16`
+  count followed by sorted unique names.
+- `dag_root = H("STRUCTA-DAG-ROOT-v1\0" || u32 count || sorted node digests)`
+  over exactly the bundled nodes.
+
+The receiver supplies `graph_id`, `epoch`, `nonce` and its policy; all must match.
+Graph receipts sign `checkpoint_hash`, so they cannot move to another context.
+
+`policy_id` names the observation function. The hash does **not** cover its code:
+change the function, change the id.
+
+With a `ChallengeStore`, a nonce is consumed only when a bundle is accepted, so it
+is accepted once. Without one, single use is the caller's job.
+
+## 4. Verification result
+
+| Flag | Question |
+|---|---|
+| `structure_valid` | encodings, hashes, signatures, witness threshold, acyclic DAG, exact node set, claim binding, context |
+| `admissible` | do the graph's merges equal the least closure, and satisfy the receiver's causal contract |
+| `policy_coverage` | does each required operation have at least one node, all binary and inside the graph |
+
+`admissible` and `policy_coverage` are `None` when they could not be evaluated.
+They are reported even if signatures or context fail, as information only.
+**Accept only when `valid`**, which means all three are `True`; contents are
+returned only then.
+
+Coverage cannot show that the sender included every operation that happened.
+`unlisted_operations` names codes present that the policy does not require.

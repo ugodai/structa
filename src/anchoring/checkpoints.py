@@ -4,11 +4,13 @@ import hashlib
 from .anchor_store import AnchorRecord, _digest, verify_anchor_history
 from dataclasses import dataclass
 from ..dag.encoding import raw, u
+from .context import CheckpointContext, encode_context
 
 # Independently retained checkpoints make rollback detection possible even when
 # the local SQLite database is rewritten. The checkpoint must be stored outside
 # the trust domain of the AnchorStore being checked.
 CHECKPOINT_DOMAIN = b"STRUCTA-GRAPH-ANCHOR-CHECKPOINT-v1\0"
+CONTEXT_CHECKPOINT_DOMAIN = b"STRUCTA-GRAPH-ANCHOR-CHECKPOINT-v2\0"
 
 @dataclass(frozen=True, slots=True)
 class AnchorCheckpoint:
@@ -18,27 +20,32 @@ class AnchorCheckpoint:
     graph_root: str
     snapshot_hash: str
     checkpoint_hash: str
+    # binds the checkpoint to one policy, DAG, epoch and challenge
+    context: CheckpointContext | None = None
 
 
-def _checkpoint_digest(graph_id, sequence, record_hash, graph_root, snapshot_hash):
+def _checkpoint_digest(graph_id, sequence, record_hash, graph_root, snapshot_hash, context=None):
     gid = raw(graph_id)
-    return hashlib.sha256(CHECKPOINT_DOMAIN + u(len(gid), 32) + gid +
-        u(sequence, 64) + _digest(record_hash) + _digest(graph_root) +
-        _digest(snapshot_hash)).hexdigest()
+    body = (u(len(gid), 32) + gid + u(sequence, 64) + _digest(record_hash) +
+            _digest(graph_root) + _digest(snapshot_hash))
+    if context is None:
+        return hashlib.sha256(CHECKPOINT_DOMAIN + body).hexdigest()
+    return hashlib.sha256(CONTEXT_CHECKPOINT_DOMAIN + body + encode_context(context)).hexdigest()
 
 
-def create_anchor_checkpoint(record: AnchorRecord) -> AnchorCheckpoint:
+def create_anchor_checkpoint(record: AnchorRecord,
+                             context: CheckpointContext | None = None) -> AnchorCheckpoint:
     digest = _checkpoint_digest(record.graph_id, record.sequence,
-        record.record_hash, record.graph_root, record.snapshot_hash)
+        record.record_hash, record.graph_root, record.snapshot_hash, context)
     return AnchorCheckpoint(record.graph_id, record.sequence, record.record_hash,
-        record.graph_root, record.snapshot_hash, digest)
+        record.graph_root, record.snapshot_hash, digest, context)
 
 
 def verify_anchor_checkpoint(checkpoint: AnchorCheckpoint) -> bool:
     try:
         return checkpoint.sequence > 0 and checkpoint.checkpoint_hash == _checkpoint_digest(
             checkpoint.graph_id, checkpoint.sequence, checkpoint.record_hash,
-            checkpoint.graph_root, checkpoint.snapshot_hash)
+            checkpoint.graph_root, checkpoint.snapshot_hash, checkpoint.context)
     except (TypeError, ValueError, OverflowError):
         return False
 
@@ -47,14 +54,17 @@ def encode_anchor_checkpoint(checkpoint: AnchorCheckpoint) -> bytes:
     if not verify_anchor_checkpoint(checkpoint):
         raise ValueError("invalid anchor checkpoint")
     gid = raw(checkpoint.graph_id)
-    return (b"STRUCTAAC\x01" + u(len(gid), 32) + gid + u(checkpoint.sequence, 64) +
+    context = checkpoint.context
+    return ((b"STRUCTAAC\x01" if context is None else b"STRUCTAAC\x02") +
+        u(len(gid), 32) + gid + u(checkpoint.sequence, 64) +
         _digest(checkpoint.record_hash) + _digest(checkpoint.graph_root) +
-        _digest(checkpoint.snapshot_hash) + _digest(checkpoint.checkpoint_hash))
+        _digest(checkpoint.snapshot_hash) + _digest(checkpoint.checkpoint_hash) +
+        (b"" if context is None else encode_context(context)))
 
 
 def decode_anchor_checkpoint(data: bytes) -> AnchorCheckpoint:
     # Strict, length-delimited decoder; reject truncation and trailing bytes.
-    if not isinstance(data, bytes) or not data.startswith(b"STRUCTAAC\x01"):
+    if not isinstance(data, bytes) or not data.startswith((b"STRUCTAAC\x01", b"STRUCTAAC\x02")):
         raise ValueError("invalid checkpoint header")
     pos = len(b"STRUCTAAC\x01")
     def take(n):
@@ -66,8 +76,11 @@ def decode_anchor_checkpoint(data: bytes) -> AnchorCheckpoint:
     except UnicodeDecodeError as e: raise ValueError("invalid graph id encoding") from e
     sequence = int.from_bytes(take(8), "big")
     hashes = [take(32).hex() for _ in range(4)]
+    context = None
+    if data.startswith(b"STRUCTAAC\x02"):
+        context = CheckpointContext(take(32), take(32), int.from_bytes(take(8), "big"), take(32))
     if pos != len(data): raise ValueError("trailing checkpoint bytes")
-    cp = AnchorCheckpoint(graph_id, sequence, *hashes)
+    cp = AnchorCheckpoint(graph_id, sequence, *hashes, context)
     if not verify_anchor_checkpoint(cp): raise ValueError("checkpoint hash mismatch")
     return cp
 

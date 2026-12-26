@@ -49,8 +49,10 @@ from .evidence.link import SecureLink, LinkInitiator, LinkResponder
 from .anchoring.graph_receipts import (GraphReceipt, GraphReceiptVerification, create_graph_receipt,
     verify_graph_receipts, encode_graph_receipt, decode_graph_receipt)
 from .anchoring.graph_witness import GraphWitness, WitnessRefusal
-from .evidence.bundle import BundleVerification, build_evidence_bundle, verify_evidence_bundle
-from .evidence.quotient_claim import (QuotientClaim, QuotientPolicy, quotient_rationale,
+from .evidence.bundle import BundleVerification, build_evidence_bundle, verify_evidence_bundle, bundle_dag_root
+from .evidence.quotient_claim import (QuotientClaim, QuotientPolicy, quotient_claim_digest, quotient_policy_hash,
     encode_quotient_claim, decode_quotient_claim)
 from .quotient.minimal_quotient import CausalContract
 from .quotient.partition import InvalidPartition, validate_partition, same_partition
+from .anchoring.context import CheckpointContext, encode_context, dag_root
+from .evidence.challenge import BundleExpectation, ChallengeStore

@@ -14,6 +14,8 @@ class RewriteWitness:
     after: Partition
     affected_relata: tuple[Hashable, ...]
     rationale: str
+    # SHA-256 of the quotient claim this rewrite realises; b'' when there is none
+    claim_digest: bytes = b''
 
 @dataclass(frozen=True, slots=True)
 class WitnessVerification:
@@ -56,13 +58,14 @@ def _affected_by_partition_rewrite(before: Partition, after: Partition, operatio
 
 
 def create_witness(before: Partition, after: Partition,
-                   system: TransformationSystem, rationale: str = "") -> RewriteWitness:
+                   system: TransformationSystem, rationale: str = "",
+                   claim_digest: bytes = b'') -> RewriteWitness:
     operation = infer_operation(before, after)
     before_carrier, after_carrier = carrier(before), carrier(after)
     affected = tuple(sorted(before_carrier ^ after_carrier, key=repr))
     if operation in ("merge", "split"):
         affected = tuple(sorted(_affected_by_partition_rewrite(before, after, operation), key=repr))
-    return RewriteWitness(system.name, operation, before, after, affected, rationale)
+    return RewriteWitness(system.name, operation, before, after, affected, rationale, claim_digest)
 
 
 def verify_witness(witness: RewriteWitness, system: TransformationSystem) -> WitnessVerification:

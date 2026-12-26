@@ -28,7 +28,7 @@ See [how StructA relates to quotient-gate](docs/QUOTIENT-GATE.md).
 - **Witness network.** Gossip reconciliation, persistent state, recovery and replication.
 - **SPCP v2.0.** Three-message authenticated handshake (X25519, Ed25519, HKDF-SHA256) with ChaCha20-Poly1305 frames.
 - **Secure link.** Gossip batches over SPCP on a message transport (in-memory adapter only).
-- **Evidence bundle.** DAG nodes, graph, checkpoint and witness receipts, verified in one call. The receiver can replay the quotient under a strict (default) or existential causal contract.
+- **Evidence bundle.** DAG nodes, graph, checkpoint and witness receipts, bound to one policy and challenge ([protocol](docs/PROTOCOL.md)).
 
 ## Installation
 

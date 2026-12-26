@@ -5,7 +5,7 @@ from ..dag.encoding import CanonicalEncodingError, enc, raw, u
 from .rewrite_witness import RewriteWitness
 
 MAGIC = b"STRUCTA-REWRITE-WITNESS\0"
-VERSION = 1
+VERSION = 2
 WITNESS_DOMAIN = b"STRUCTA-REWRITE-WITNESS-HASH-v1\0"
 TRANSITION_DOMAIN = b"STRUCTA-WITNESSED-TRANSITION-v1\0"
 
@@ -24,11 +24,13 @@ def encode_rewrite_witness(witness: RewriteWitness) -> bytes:
     """Encode semantic witness fields independent of block/member ordering."""
     system, operation, rationale = raw(witness.system), raw(witness.operation), raw(witness.rationale)
     affected = sorted(enc(x) for x in witness.affected_relata)
+    if not isinstance(witness.claim_digest, bytes) or len(witness.claim_digest) not in (0, 32):
+        raise CanonicalEncodingError("claim digest must be empty or 32 bytes")
     return (MAGIC + u(VERSION, 16) + _blob(system) + _blob(operation)
             + _blob(_partition_bytes(witness.before))
             + _blob(_partition_bytes(witness.after))
             + u(len(affected), 32) + b"".join(_blob(x) for x in affected)
-            + _blob(rationale))
+            + _blob(rationale) + _blob(witness.claim_digest))
 
 def rewrite_witness_hash(witness: RewriteWitness) -> bytes:
     return hashlib.sha256(WITNESS_DOMAIN + encode_rewrite_witness(witness)).digest()

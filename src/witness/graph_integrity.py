@@ -108,15 +108,15 @@ def _decode_partition_state(data):
 
 def _decode_witness(data):
     r=_Reader(data)
-    if r.take(len(WITNESS_MAGIC))!=WITNESS_MAGIC or r.integer(16)!=1: raise CanonicalEncodingError("unsupported witness encoding")
+    if r.take(len(WITNESS_MAGIC))!=WITNESS_MAGIC or r.integer(16)!=2: raise CanonicalEncodingError("unsupported witness encoding")
     def string():
         try:return r.blob().decode('utf-8')
         except UnicodeDecodeError as e: raise CanonicalEncodingError("invalid witness UTF-8") from e
     system,operation=string(),string()
     before=_decode_partition_payload(r.blob()); after=_decode_partition_payload(r.blob())
     affected=tuple(_decode_value(_Reader(x)) for x in (r.blob() for _ in range(r.integer(32))))
-    rationale=string(); r.done()
-    w=RewriteWitness(system,operation,before,after,affected,rationale)
+    rationale=string(); claim_digest=r.blob(); r.done()
+    w=RewriteWitness(system,operation,before,after,affected,rationale,claim_digest)
     if encode_rewrite_witness(w)!=data: raise CanonicalEncodingError("non-canonical witness")
     return w
 

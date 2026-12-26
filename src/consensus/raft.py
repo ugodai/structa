@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Iterable, Mapping
 
+from .storage import RaftStorage
+
 
 class RaftError(RuntimeError):
     pass
@@ -71,7 +73,16 @@ class AppendResponse:
     conflict_index: int
 
 
-RaftMessage = RequestVote | VoteResponse | AppendEntries | AppendResponse
+@dataclass(frozen=True, slots=True)
+class InstallSnapshot:
+    term: int
+    leader_id: str
+    last_included_index: int
+    last_included_term: int
+    state: bytes
+
+
+RaftMessage = RequestVote | VoteResponse | AppendEntries | AppendResponse | InstallSnapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +101,9 @@ class RaftNode:
         election_timeout: int,
         heartbeat_interval: int,
         apply_command: Callable[[bytes], object] | None = None,
+        storage: RaftStorage | None = None,
+        snapshot_state: Callable[[], bytes] | None = None,
+        restore_snapshot: Callable[[bytes], None] | None = None,
     ):
         member_tuple = tuple(members)
         if (
@@ -112,6 +126,11 @@ class RaftNode:
         self.election_timeout = election_timeout
         self.heartbeat_interval = heartbeat_interval
         self.apply_command = apply_command
+        self.storage = storage
+        self.snapshot_state = snapshot_state
+        self.restore_snapshot = restore_snapshot
+        self.snapshot_index = -1
+        self.snapshot_term = 0
 
         self.current_term = 0
         self.voted_for: str | None = None
@@ -128,6 +147,35 @@ class RaftNode:
         self._next_index: dict[str, int] = {}
         self._match_index: dict[str, int] = {}
         self._outbox: list[Envelope] = []
+        if self.storage is not None:
+            persisted = self.storage.load()
+            if persisted.voted_for is not None and persisted.voted_for not in self.members:
+                raise ValueError("stored vote is not in the fixed membership")
+            self.current_term = persisted.current_term
+            self.voted_for = persisted.voted_for
+            self.commit_index = persisted.commit_index
+            retained = [
+                LogEntry(index, term, command)
+                for index, term, command in persisted.log
+            ]
+            snapshot = self.storage.load_snapshot()
+            if snapshot is not None:
+                self.snapshot_index = snapshot.index
+                self.snapshot_term = snapshot.term
+                self.last_applied = snapshot.index
+                if self.restore_snapshot is not None:
+                    self.restore_snapshot(snapshot.state)
+                if retained and retained[0].index != snapshot.index + 1:
+                    raise ConsensusInvariantError("stored snapshot is not consistent with retained log")
+                self.log = [
+                    LogEntry(snapshot.index, snapshot.term, None),
+                    *retained,
+                ]
+                if snapshot.index >= self.commit_index:
+                    self.commit_index = max(self.commit_index, snapshot.index)
+            else:
+                self.log = retained
+            self._apply_committed()
 
     @property
     def last_log_index(self) -> int:
@@ -142,12 +190,47 @@ class RaftNode:
         self._outbox.clear()
         return messages
 
+    def create_snapshot(self) -> tuple[int, int, bytes] | None:
+        """Persist and compact a snapshot at the committed log boundary."""
+        if self.storage is None:
+            raise RaftError("snapshotting requires durable Raft storage")
+        if self.snapshot_state is None:
+            raise RaftError("snapshot state encoder is required")
+        if self.commit_index < 0:
+            return None
+        entry = self.log[self.commit_index]
+        state = self.snapshot_state()
+        if not isinstance(state, bytes):
+            raise TypeError("snapshot state encoder must return bytes")
+        self.storage.save_snapshot(self.commit_index, entry.term, state)
+        self.storage.compact_log_through(self.commit_index)
+        self.snapshot_index = self.commit_index
+        self.snapshot_term = entry.term
+        return self.snapshot_index, self.snapshot_term, state
+
     def _send(self, target: str, message: RaftMessage) -> None:
         if target != self.node_id:
             self._outbox.append(Envelope(self.node_id, target, message))
 
     def _send_append(self, peer: str) -> None:
         next_index = self._next_index[peer]
+        if (
+            next_index <= self.snapshot_index
+            and self.snapshot_index >= 0
+            and self.snapshot_state is not None
+        ):
+            state = self.snapshot_state()
+            self._send(
+                peer,
+                InstallSnapshot(
+                    self.current_term,
+                    self.node_id,
+                    self.snapshot_index,
+                    self.snapshot_term,
+                    state,
+                ),
+            )
+            return
         previous_index = next_index - 1
         previous_term = self.log[previous_index].term if previous_index >= 0 else 0
         self._send(
@@ -164,6 +247,8 @@ class RaftNode:
 
     def _become_follower(self, term: int, leader_id: str | None = None) -> None:
         if term > self.current_term:
+            if self.storage is not None:
+                self.storage.persist_hard_state(term, None)
             self.current_term = term
             self.voted_for = None
         self.role = Role.FOLLOWER
@@ -173,7 +258,10 @@ class RaftNode:
         self._heartbeat_elapsed = 0
 
     def _start_election(self) -> None:
-        self.current_term += 1
+        new_term = self.current_term + 1
+        if self.storage is not None:
+            self.storage.persist_hard_state(new_term, self.node_id)
+        self.current_term = new_term
         self.role = Role.CANDIDATE
         self.leader_id = None
         self.voted_for = self.node_id
@@ -191,13 +279,16 @@ class RaftNode:
             self._become_leader()
 
     def _become_leader(self) -> None:
+        entry = LogEntry(len(self.log), self.current_term, None)
+        if self.storage is not None:
+            self.storage.replace_log_suffix(entry.index, (entry,))
         self.role = Role.LEADER
         self.leader_id = self.node_id
         self._heartbeat_elapsed = 0
         self._next_index = {peer: len(self.log) for peer in self.members if peer != self.node_id}
         self._match_index = {peer: -1 for peer in self.members if peer != self.node_id}
         self._match_index[self.node_id] = self.last_log_index
-        self.log.append(LogEntry(len(self.log), self.current_term, None))
+        self.log.append(entry)
         self._match_index[self.node_id] = self.last_log_index
         for peer in self.members:
             if peer != self.node_id:
@@ -222,7 +313,10 @@ class RaftNode:
             raise NotLeader(self.leader_id)
         if not isinstance(command, bytes):
             raise TypeError("Raft commands must be canonical bytes")
-        self.log.append(LogEntry(len(self.log), self.current_term, command))
+        entry = LogEntry(len(self.log), self.current_term, command)
+        if self.storage is not None:
+            self.storage.replace_log_suffix(entry.index, (entry,))
+        self.log.append(entry)
         self._match_index[self.node_id] = self.last_log_index
         for peer in self.members:
             if peer != self.node_id:
@@ -238,6 +332,8 @@ class RaftNode:
                 self._match_index.get(member, -1) >= index for member in self.members
             )
             if replicated >= self.quorum:
+                if self.storage is not None:
+                    self.storage.persist_commit_index(index)
                 self.commit_index = index
                 self._apply_committed()
                 for peer in self.members:
@@ -268,6 +364,8 @@ class RaftNode:
             self._receive_append_entries(source, message)
         elif isinstance(message, AppendResponse):
             self._receive_append_response(source, message)
+        elif isinstance(message, InstallSnapshot):
+            self._receive_install_snapshot(source, message)
         else:
             raise TypeError("unsupported Raft message")
 
@@ -289,6 +387,8 @@ class RaftNode:
         can_vote = self.voted_for is None or self.voted_for == message.candidate_id
         granted = can_vote and candidate_is_up_to_date
         if granted:
+            if self.storage is not None:
+                self.storage.persist_hard_state(self.current_term, message.candidate_id)
             self.voted_for = message.candidate_id
             self.role = Role.FOLLOWER
             self.leader_id = None
@@ -339,31 +439,49 @@ class RaftNode:
             )
             return
 
+        new_log = self.log.copy()
         expected_index = message.previous_index + 1
         for entry in message.entries:
             if entry.index != expected_index:
                 raise ConsensusInvariantError("leader sent a malformed log index")
             expected_index += 1
-            if entry.index < len(self.log):
-                current = self.log[entry.index]
+            if entry.index < len(new_log):
+                current = new_log[entry.index]
                 if current.term != entry.term:
                     if entry.index <= self.commit_index:
                         raise ConsensusInvariantError(
                             "leader attempted to replace a committed log entry"
                         )
-                    del self.log[entry.index:]
+                    del new_log[entry.index:]
                 elif current.command != entry.command:
                     raise ConsensusInvariantError(
                         "same index and term contain different commands"
                     )
-            if entry.index == len(self.log):
-                self.log.append(entry)
-            elif entry.index > len(self.log):
+            if entry.index == len(new_log):
+                new_log.append(entry)
+            elif entry.index > len(new_log):
                 raise ConsensusInvariantError("leader sent a noncontiguous log")
 
+        if new_log != self.log:
+            first_changed = next(
+                (
+                    index
+                    for index, (old, new) in enumerate(zip(self.log, new_log))
+                    if old != new
+                ),
+                min(len(self.log), len(new_log)),
+            )
+            if self.storage is not None:
+                self.storage.replace_log_suffix(
+                    first_changed, new_log[first_changed:]
+                )
+            self.log = new_log
         matched = message.previous_index + len(message.entries)
         if message.leader_commit > self.commit_index:
-            self.commit_index = min(message.leader_commit, self.last_log_index)
+            new_commit_index = min(message.leader_commit, self.last_log_index)
+            if self.storage is not None:
+                self.storage.persist_commit_index(new_commit_index)
+            self.commit_index = new_commit_index
         self._apply_committed()
         self._send(
             source,
@@ -387,6 +505,84 @@ class RaftNode:
                 0, min(self._next_index[source] - 1, message.conflict_index)
             )
             self._send_append(source)
+
+    def _receive_install_snapshot(
+        self, source: str, message: InstallSnapshot
+    ) -> None:
+        if message.leader_id != source:
+            raise ConsensusInvariantError("snapshot leader does not match message source")
+        if message.term < self.current_term:
+            self._send(
+                source,
+                AppendResponse(self.current_term, False, -1, len(self.log)),
+            )
+            return
+        if message.term > self.current_term or self.role is not Role.FOLLOWER:
+            self._become_follower(message.term, message.leader_id)
+        else:
+            self.leader_id = message.leader_id
+            self._election_elapsed = 0
+        if (
+            type(message.last_included_index) is not int
+            or message.last_included_index < 0
+            or type(message.last_included_term) is not int
+            or message.last_included_term < 0
+            or not isinstance(message.state, bytes)
+        ):
+            raise ConsensusInvariantError("leader sent an invalid snapshot")
+        if message.last_included_index < self.snapshot_index:
+            self._send(
+                source,
+                AppendResponse(
+                    self.current_term,
+                    True,
+                    max(message.last_included_index, self.snapshot_index),
+                    len(self.log),
+                ),
+            )
+            return
+        if self.storage is not None:
+            if self.commit_index > message.last_included_index:
+                raise ConsensusInvariantError(
+                    "snapshot attempted to roll back committed state"
+                )
+            self.storage.save_snapshot(
+                message.last_included_index,
+                message.last_included_term,
+                message.state,
+            )
+            self.storage.compact_log_through(message.last_included_index)
+        if self.restore_snapshot is not None:
+            self.restore_snapshot(message.state)
+        self.snapshot_index = message.last_included_index
+        self.snapshot_term = message.last_included_term
+        retained = [
+            entry
+            for entry in self.log
+            if entry.index > message.last_included_index
+        ]
+        self.log = [
+            LogEntry(
+                message.last_included_index,
+                message.last_included_term,
+                None,
+            ),
+            *retained,
+        ]
+        if self.commit_index < message.last_included_index:
+            self.commit_index = message.last_included_index
+            if self.storage is not None:
+                self.storage.persist_commit_index(self.commit_index)
+        self.last_applied = message.last_included_index
+        self._send(
+            source,
+            AppendResponse(
+                self.current_term,
+                True,
+                message.last_included_index,
+                len(self.log),
+            ),
+        )
 
 
 class RaftCluster:

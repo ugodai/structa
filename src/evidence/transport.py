@@ -25,6 +25,7 @@ class MessageKind(IntEnum):
     FINAL = 7
     SECURE = 8
     CHUNK = 9
+    RAFT = 10
 
 class TransportError(Exception): pass
 class TransportClosed(TransportError): pass

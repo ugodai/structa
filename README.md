@@ -108,6 +108,9 @@ python -m pytest -q
 ## Limitations
 
 - Storage is local filesystem or SQLite. There is no consensus or multi-node transaction.
+- Incremental MGQ supports transactional retractions and rollback snapshots plus
+  compare-and-set revisions for concurrent writers. This remains an in-process
+  reference store; it is not a distributed consensus or durable transaction protocol.
 - Quotient analysis works on finite, explicitly declared models.
 - Integrity checks do not prove that recorded provenance is true or complete.
 - SPCP has no automated rekey, network transport or denial-of-service protection, and peer IDs are sent in clear text.

@@ -5,4 +5,5 @@ __pycache__/
 *.db*
 *.egg-info/
 build/
+/formal/.lake/
 .hypothesis/

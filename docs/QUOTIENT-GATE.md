@@ -63,7 +63,9 @@ space is not closed. This checks one step, not arbitrary expression trees.
 
 1. A typed adapter that turns gate transitions into StructA evidence, so a
    decision can be replayed by a receiver.
-2. Machine-check T1–T3 of `MATH.md` in Lean, as quotient-gate does for its scheme.
+2. Connect the Lean proofs of T1–T3 (`formal/StructA.lean`) to the executable
+   Python implementation with a verified refinement argument or generated test
+   correspondence.
 
 ## Licensing
 

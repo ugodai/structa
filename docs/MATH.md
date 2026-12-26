@@ -56,12 +56,13 @@ must also be equivalent under $\rho$. ∎
 **T2 (Completeness of rejection).** An admissible equivalence relation
 exists if and only if $\theta$ is admissible.
 
-*Proof.* A violation of definedness, query preservation, or saturation
-has a witness consisting of specific elements. In any coarser
-$\rho \supseteq \theta$, those elements remain
-equivalent, so the violation persists. For `existential`, the map
-$X/\theta \to X/\rho$ sends a cycle to a closed
-walk. ∎
+*Proof.* Every admissible $\rho$ contains $\theta$ by T1. Definedness
+compatibility, query preservation, and strict edge saturation all pass
+from $\rho$ to the finer relation $\theta$. Output compatibility for
+$\theta$ follows from its closure rule. Under `existential`, a cycle
+in $X/\theta$ maps to a nonempty closed walk in $X/\rho$, contradicting
+acyclicity. Conversely, if $\theta$ is admissible, it is itself a
+witness. ∎
 
 Thus, an answer of "impossible" does not mean that more elements should
 have been merged: no additional merging can help.
@@ -88,7 +89,12 @@ $E$.
 T1 and T2 were additionally checked by exhaustive enumeration of
 equivalence relations on 6,000 random models with 5 elements (acyclic
 $E$, one operation) for both contracts: no counterexamples were found.
-This is an implementation check, not a substitute for proof.
+The general statements are also machine-checked in Lean 4 at
+[`formal/StructA.lean`](../formal/StructA.lean); run `cd formal && lake build`.
+The Lean model does not assume finiteness. It abstracts the observation
+contract as a binary relation and defines quotient edges through
+representatives of equivalence classes. The executable Python algorithm
+and its inputs are not verified against this Lean model.
 
 ## 5. Incremental Mode
 

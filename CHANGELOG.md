@@ -1567,6 +1567,14 @@ The closure is now incremental, with left and right argument use lists, and
 `QuotientPolicy.max_carrier` is now `max_nodes`; `max_steps` is new; exceeding a
 budget is reported as `BUDGET_EXCEEDED` with a stop point.
 
+## Unreleased — machine-checked mathematical core
+
+Added a dependency-free Lean 4 formalization of T1 minimality, T2 completeness
+of rejection for both causal contracts, and T3 strict-causality properties.
+The Lean model is generic over the carrier and partial operations; it does not
+verify the Python implementation or the completeness of model inputs. CI builds
+the proof library and audits its declarations for unapproved axioms.
+
 ## Unreleased — transactional retractions, rollback and consensus encoding
 
 `IncrementalMGQ` now supports explicit node/fact retraction and rollback to a

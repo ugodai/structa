@@ -1566,3 +1566,22 @@ The closure is now incremental, with left and right argument use lists, and
 `coarsest_strict_partition` (theta*), `check_model` and `structa check`. Breaking:
 `QuotientPolicy.max_carrier` is now `max_nodes`; `max_steps` is new; exceeding a
 budget is reported as `BUDGET_EXCEEDED` with a stop point.
+
+## Unreleased — transactional retractions, rollback and consensus encoding
+
+`IncrementalMGQ` now supports explicit node/fact retraction and rollback to a
+stored revision. Retractions and rollbacks are committed as new revisions and
+are rechecked against the full finite snapshot oracle; they are not silent
+mutation. `merge_nodes`, `retract`, `rollback_to` and `expected_revision`
+provide merge, retraction, recovery and compare-and-set semantics.
+
+Concurrent `apply` calls are serialized by an in-process lock. A stale
+`expected_revision` raises `RevisionConflict`. This is concurrency control for
+one process, not distributed consensus or durable cross-process transactions.
+
+MGQ state v1 now has a strict canonical decoder, `decode_mgq_state`, alongside
+the encoder and commitment. The decoder validates structure, NFC strings,
+minimal integers, and canonical re-encoding. It enables independent
+implementations to consume the state format, but a cross-language consensus
+claim still requires independently authored implementations and conformance
+vectors.

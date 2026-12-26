@@ -148,6 +148,19 @@ def test_binary_commitment_rejects_unsupported_python_objects():
                        operations={},observations={},partitions={})
 
 
+def test_binary_mgq_state_has_strict_language_neutral_decoder():
+    from structa import encode_mgq_state, decode_mgq_state
+    state=dict(classes=[['a','b'],['c']], causal_edges={('a','c')},
+        query_fields=('kind',), operations={'op':{('a','c'):'c'}},
+        observations={'a':{'kind':'x'},'b':{'kind':'x'},'c':{'kind':'y'}},
+        partitions={'iface':{'a':0,'b':0,'c':1}})
+    encoded=encode_mgq_state(**state)
+    decoded=decode_mgq_state(encoded)
+    assert decoded['query_fields']==('kind',)
+    assert decoded['operations']=={'op':{('a','c'):'c'}}
+    assert encode_mgq_state(**decoded)==encoded
+
+
 def test_quotient_dynamics_records_growth_merge_and_stability():
     e=IncrementalMGQ()
     u1=e.apply(nodes=('a','b'),observations={'a':{'k':'x'},'b':{'k':'x'}},

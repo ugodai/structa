@@ -30,3 +30,64 @@ def test_rejects_duplicate_nodes_and_repeated_operation_rows():
 def test_query_contract_cannot_be_silently_changed():
     e=IncrementalMGQ(); e.apply(nodes=('a',),observations={'a':{'q':1}},query_fields=('q',))
     with pytest.raises(ValueError): e.apply(query_fields=('other',))
+
+
+def test_explicit_merge_retraction_and_node_retraction_are_transactional():
+    engine=IncrementalMGQ()
+    engine.apply(nodes=('a','b','c'),
+                 observations={x:{'kind':'same'} for x in ('a','b','c')},
+                 query_fields=('kind',))
+    merged=engine.merge_nodes(('a','b'))
+    assert merged.report.classes['a']==merged.report.classes['b']
+    retracted=engine.retract(local_partitions={'explicit_merge':('a','b')})
+    assert retracted.report.classes['a']!=retracted.report.classes['b']
+    engine.retract(nodes=('c',))
+    assert set(engine.report.classes)=={'a','b'}
+
+
+def test_rollback_to_snapshot_creates_new_revision():
+    engine=IncrementalMGQ()
+    first=engine.apply(nodes=('a','b'),
+                       observations={'a':{'k':'x'},'b':{'k':'x'}},
+                       query_fields=('k',))
+    first_commit=engine.commitment if hasattr(engine,'commitment') else engine._commitment
+    engine.merge_nodes(('a','b'))
+    assert engine.report.classes['a']==engine.report.classes['b']
+    rolled=engine.rollback_to(first.revision)
+    assert rolled.revision==3
+    assert engine.revision==3
+    assert engine.report.classes['a']!=engine.report.classes['b']
+    assert (engine.commitment if hasattr(engine,'commitment') else engine._commitment)==first_commit
+
+
+def test_expected_revision_rejects_concurrent_stale_writer():
+    from structa import RevisionConflict
+    engine=IncrementalMGQ()
+    engine.apply(nodes=('a',),observations={'a':{'k':'x'}},query_fields=('k',))
+    with pytest.raises(RevisionConflict) as exc:
+        engine.apply(nodes=('b',),observations={'b':{'k':'x'}},
+                     expected_revision=0)
+    assert exc.value.expected==0 and exc.value.actual==1
+
+
+def test_concurrent_writers_are_serialized_and_keep_distinct_nodes():
+    import threading
+    engine=IncrementalMGQ()
+    engine.apply(nodes=('base',),observations={'base':{'k':'x'}},query_fields=('k',))
+    errors=[]
+    barrier=threading.Barrier(8)
+    def writer(index):
+        try:
+            barrier.wait()
+            engine.apply(nodes=(f'n{index}',),
+                         observations={f'n{index}':{'k':'x'}},
+                         expected_revision=1)
+        except Exception as e:
+            errors.append(e)
+    threads=[threading.Thread(target=writer,args=(i,)) for i in range(8)]
+    for thread in threads: thread.start()
+    for thread in threads: thread.join()
+    assert len(errors)==7
+    assert all(isinstance(error, __import__('structa').RevisionConflict) for error in errors)
+    assert len(engine.report.classes)==2
+    assert 'base' in engine.report.classes

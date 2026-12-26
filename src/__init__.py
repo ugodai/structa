@@ -9,9 +9,9 @@ from .quotient.composition import CompositionAudit, audit_composition
 from .quotient.compositional_law import QuotientCompositionReport, audit_quotient_composition
 from .quotient.interface_stability import InterfaceStabilityReport, audit_interface_stability
 from .quotient.minimal_quotient import MinimalQuotientReport, audit_minimal_quotient, decide_minimal_quotient
-from .quotient.incremental_quotient import IncrementalMGQ, IncrementalUpdate
+from .quotient.incremental_quotient import IncrementalMGQ, IncrementalUpdate, RevisionConflict
 from .quotient.incremental_reachability import IncrementalReachability, ReachabilityStats
-from .dag.commitment import encode_mgq_state, mgq_commitment
+from .dag.commitment import encode_mgq_state, decode_mgq_state, mgq_commitment
 from .quotient.quotient_dynamics import QuotientDynamics, QuotientSnapshot, StructuralChange, MergeEvent
 from .quotient.quotient_transition_graph import QuotientTransitionGraph, QuotientVertex, QuotientTransition
 

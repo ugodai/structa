@@ -22,6 +22,70 @@ def enc(v):
         if any(p[i-1][0]==p[i][0] for i in range(1,len(p))):raise CanonicalEncodingError('duplicate NFC map key')
         return b'\7'+u(len(p),32)+b''.join(u(len(k),32)+k+enc(x) for k,x in p)
     raise CanonicalEncodingError(f'unsupported type: {type(v).__name__}')
+
+def dec(data: bytes, offset: int=0):
+    """Decode one canonical value and return (value, next_offset).
+
+    This is the inverse of enc() for the repository's language-neutral value
+    domain. It rejects trailing bytes only at the caller boundary.
+    """
+    if not isinstance(data,(bytes,bytearray)): raise CanonicalEncodingError('encoded value must be bytes')
+    if offset<0 or offset>=len(data): raise CanonicalEncodingError('truncated value')
+    tag=data[offset]; offset+=1
+    def take_u32():
+        nonlocal offset
+        if offset+4>len(data): raise CanonicalEncodingError('truncated u32')
+        n=int.from_bytes(data[offset:offset+4],'big'); offset+=4
+        return n
+    if tag==0: return None,offset
+    if tag==1: return False,offset
+    if tag==2: return True,offset
+    if tag==3:
+        if offset>=len(data): raise CanonicalEncodingError('truncated integer sign')
+        negative=data[offset]!=0
+        if data[offset] not in (0,1): raise CanonicalEncodingError('invalid integer sign')
+        offset+=1
+        n=take_u32()
+        if offset+n>len(data): raise CanonicalEncodingError('truncated integer magnitude')
+        magnitude=data[offset:offset+n]; offset+=n
+        if n and magnitude[0]==0: raise CanonicalEncodingError('non-minimal integer magnitude')
+        if n==0 and negative: raise CanonicalEncodingError('negative zero is non-canonical')
+        value=int.from_bytes(magnitude,'big')
+        if negative: value=-value
+        return value,offset
+    if tag==4:
+        n=take_u32()
+        if offset+n>len(data): raise CanonicalEncodingError('truncated bytes')
+        value=bytes(data[offset:offset+n]); offset+=n
+        return value,offset
+    if tag==5:
+        n=take_u32()
+        if offset+n>len(data): raise CanonicalEncodingError('truncated string')
+        try: value=bytes(data[offset:offset+n]).decode('utf-8')
+        except UnicodeDecodeError as e: raise CanonicalEncodingError('invalid UTF-8') from e
+        offset+=n
+        if unicodedata.normalize('NFC',value)!=value: raise CanonicalEncodingError('string is not NFC')
+        return value,offset
+    if tag==6:
+        n=take_u32(); values=[]
+        for _ in range(n):
+            value,offset=dec(data,offset); values.append(value)
+        return tuple(values),offset
+    if tag==7:
+        n=take_u32(); values={}
+        previous=None
+        for _ in range(n):
+            kn=take_u32()
+            if offset+kn>len(data): raise CanonicalEncodingError('truncated map key')
+            try: key=bytes(data[offset:offset+kn]).decode('utf-8')
+            except UnicodeDecodeError as e: raise CanonicalEncodingError('invalid UTF-8') from e
+            offset+=kn
+            if unicodedata.normalize('NFC',key)!=key: raise CanonicalEncodingError('map key is not NFC')
+            if previous is not None and key<=previous: raise CanonicalEncodingError('map keys are not strictly sorted')
+            previous=key
+            value,offset=dec(data,offset); values[key]=value
+        return values,offset
+    raise CanonicalEncodingError(f'unknown value tag: {tag}')
 def actor(a):
     if a is None:return b'\0'
     if not isinstance(a,bytes) or len(a)!=32:raise CanonicalEncodingError('actor must be 32 bytes')

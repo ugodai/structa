@@ -106,13 +106,29 @@ print(bob_channel.decrypt(frame))     # b'hello'
 python -m pytest -q
 ```
 
+## Formal verification
+
+The Lean 4 development in [`formal/`](formal/) machine-checks:
+
+- **T1 — minimality:** the generated equivalence closure is contained in every
+  strong congruence extending the initial relation.
+- **T2 — completeness of rejection:** an admissible quotient exists exactly
+  when the generated closure is admissible, under either causal contract.
+- **T3 — strict causality:** edge saturation extends to reachability; quotient
+  paths lift between representatives; an acyclic graph has an acyclic quotient.
+
+Build the proofs with `cd formal && lake build`. CI also runs an axiom audit.
+These are proofs about the abstract mathematical model, not a verification of
+the Python implementation or of the truth and completeness of supplied data.
+See [`docs/MATH.md`](docs/MATH.md) for definitions and assumptions.
+
 ## Limitations
 
 - Storage is local filesystem or SQLite. There is no consensus or multi-node transaction.
 - Incremental MGQ supports transactional retractions and rollback snapshots plus
   compare-and-set revisions for concurrent writers. This remains an in-process
   reference store; it is not a distributed consensus or durable transaction protocol.
-- Quotient analysis works on finite, explicitly declared models.
+- The Python quotient implementation works on finite, explicitly declared models.
 - Integrity checks do not prove that recorded provenance is true or complete.
 - SPCP has no automated rekey, network transport or denial-of-service protection, and peer IDs are sent in clear text.
 

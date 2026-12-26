@@ -24,7 +24,7 @@ from .quotient_claim import (QuotientClaim, QuotientPolicy, encode_quotient_clai
     quotient_claim_digest, quotient_policy_hash, operation_coverage, check_quotient_claim)
 
 MAGIC = b'STRUCTA-EVIDENCE-BUNDLE\0\x03'
-MAX_BUNDLE_SIZE = MAX_PAYLOAD - 1  # one SecureLink message, minus its kind byte
+MAX_BUNDLE_SIZE = (1 << 32) - 1  # chunkable SecureLink messages; length is 32-bit bounded
 
 @dataclass(frozen=True, slots=True)
 class BundleVerification:
@@ -94,12 +94,12 @@ def build_evidence_bundle(store, snapshot: GraphSnapshot, manifest: IntegrityMan
         cp.encode_signed_anchor_checkpoint(signed), encode_quotient_claim(claim),
         [raw for _, raw in sorted({(r.witness_id, encode_graph_receipt(r)) for r in receipts})],
         [store.get_encoded(d) for d in digests])
-    if len(data) > MAX_BUNDLE_SIZE: raise ValueError('bundle exceeds one link message')
+    if len(data) > MAX_BUNDLE_SIZE: raise ValueError('bundle exceeds the protocol size limit')
     return data
 
 def _split(data: bytes):
-    if not isinstance(data, bytes) or len(data) > MAX_BUNDLE_SIZE or not data.startswith(MAGIC):
-        raise CanonicalEncodingError('unsupported or oversized bundle')
+    if not isinstance(data, bytes) or not data.startswith(MAGIC):
+        raise CanonicalEncodingError('unsupported bundle')
     pos = len(MAGIC)
     def take(n):
         nonlocal pos

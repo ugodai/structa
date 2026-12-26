@@ -24,6 +24,7 @@ class MessageKind(IntEnum):
     REPLY = 6
     FINAL = 7
     SECURE = 8
+    CHUNK = 9
 
 class TransportError(Exception): pass
 class TransportClosed(TransportError): pass

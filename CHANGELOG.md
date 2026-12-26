@@ -1641,3 +1641,9 @@ Fix: a chunked send larger than the transport queue closed the link; it now paus
 64 MiB (`QuotientPolicy.max_bytes`). Adds SPCP rekey epochs, `HandshakeGuard`
 with cookies and rate limits, decoder fuzz tests, `SECURITY.md` and a threat model.
 This is not an external audit.
+
+## Unreleased — CometBFT application
+
+Adds `structa.abci` (ABCI 2.0 over gRPC, CometBFT v0.38; extra `abci`), a
+four-validator localhost example and `docs/COMETBFT.md`. This is not a Cosmos SDK
+module.

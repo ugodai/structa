@@ -38,10 +38,12 @@ def observe(encoded):
 def receiver_policy():
     return QuotientPolicy(observe, ('type',), policy_id='example.atom-type/1')
 
-def build_graph(dag_dir):
+def build_graph(dag_dir, offset=0):
+    """`offset` varies the payloads, giving a different graph state."""
     store = DagStore(dag_dir)
     store.put(Genesis.create(parameters={'run': 'example'}))
-    nodes = [Atom.create('account', {'n': 1}), Atom.create('account', {'n': 2}), Atom.create('ledger', {'n': 3})]
+    nodes = [Atom.create('account', {'n': offset + 1}), Atom.create('account', {'n': offset + 2}),
+             Atom.create('ledger', {'n': offset + 3})]
     for node in nodes: store.put(node)
     require(verify_store(dag_dir).ok, 'DAG verification failed')
 

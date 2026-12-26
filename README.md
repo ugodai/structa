@@ -155,6 +155,11 @@ optional `candidate` partition. The report gives the forced classes, the coarses
 strict quotient and where the candidate merges beyond either. Exit code: 0
 admissible, 1 inadmissible, 2 bad input, 3 `BUDGET_EXCEEDED`.
 
+## CometBFT
+
+StructA can run as a CometBFT application, so that validators agree on which evidence they
+have verified: see [docs/COMETBFT.md](docs/COMETBFT.md).
+
 ## License
 
 [NFRF License, version 0.1](LICENSE), the same as the parent project

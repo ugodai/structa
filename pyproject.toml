@@ -18,7 +18,7 @@ structa = "structa.cli:main"
 test = ["pytest>=8", "hypothesis>=6.100"]
 
 [tool.setuptools]
-packages = ["structa", "structa.dag", "structa.quotient", "structa.witness", "structa.anchoring", "structa.evidence"]
+packages = ["structa", "structa.dag", "structa.quotient", "structa.witness", "structa.anchoring", "structa.evidence", "structa.consensus"]
 package-dir = { structa = "src" }
 
 [tool.pytest.ini_options]

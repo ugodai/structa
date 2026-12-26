@@ -137,7 +137,9 @@ See [`docs/MATH.md`](docs/MATH.md) for definitions and assumptions.
   automated runtime management, client authentication, and production
   operational guarantees are not.
 - Integrity checks do not prove that recorded provenance is true or complete.
-- SPCP has no automated rekey, network transport or denial-of-service protection, and peer IDs are sent in clear text.
+- `SecureLink` has no network transport adapter. SPCP rekey is a symmetric ratchet, the
+  handshake guard does not stop network floods, and peer IDs are sent in clear text.
+  See the [threat model](docs/THREAT_MODEL.md) and [security policy](SECURITY.md).
 
 See [CHANGELOG.md](CHANGELOG.md) for the scope and trust boundaries of each component.
 

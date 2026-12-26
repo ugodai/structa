@@ -26,6 +26,8 @@ DIR_I2R=1; DIR_R2I=2
 FLAG_HANDSHAKE=1; FLAG_KEYCONF=2; FLAG_DATA=3; FLAG_REKEY=4
 SOFT_COUNTER=(1<<32)-(1<<16); SOFT_BYTES=1<<36; HARD_COUNTER=(1<<64)-1
 MAX_PAYLOAD=1<<20
+# a sender moves to a new key epoch well before the soft limits
+REKEY_MESSAGES=1<<20; REKEY_BYTES=1<<30
 
 class SPCPError(Exception): pass
 class SPCPAuthenticationError(SPCPError): pass
@@ -172,6 +174,11 @@ def _nonce(epoch,counter):
 def _aad(session_id,generation,epoch,direction,counter,flags,length):
     return _lp(AAD_DOMAIN)+_lp(session_id)+struct.pack('!QQBQI',generation,epoch,direction,counter,flags)+struct.pack('!I',length)
 
+def _ratchet(key,session_id,generation,epoch,direction):
+    """Next epoch's key. One-way, so it does not expose earlier epochs."""
+    info=KDF+b':rekey'+_lp(session_id)+struct.pack('!QQB',generation,epoch,direction)
+    return HKDFExpand(algorithm=hashes.SHA256(),length=32,info=info).derive(key)
+
 class SPCPReplayStore:
     """Durable generation and strictly ordered per-direction counters in SQLite.
 
@@ -223,31 +230,48 @@ class SPCPReplayStore:
 class SecureChannel:
     """Created only by a completed handshake; keys live in memory only."""
     def __init__(self,peer_id:str,session_id:bytes,generation:int,keys:_Keys,local_role:int,store:SPCPReplayStore):
-        self.peer_id=peer_id;self.session_id=session_id;self.generation=generation;self.store=store;self.epoch=0;self.bytes_sent=0
+        self.peer_id=peer_id;self.session_id=session_id;self.generation=generation;self.store=store;self.bytes_sent=0
+        self.send_epoch=self.recv_epoch=0;self.rekey_after_messages=REKEY_MESSAGES;self.rekey_after_bytes=REKEY_BYTES
         self.send_dir,self.recv_dir=(DIR_I2R,DIR_R2I) if local_role==1 else (DIR_R2I,DIR_I2R)
         self._send_key,self._recv_key=(keys.i2r_key,keys.r2i_key) if local_role==1 else (keys.r2i_key,keys.i2r_key)
         self._next_send=0;self._next_recv=0;self.closed=False
     def close(self):
         self.closed=True;self._send_key=self._recv_key=None
+    def rekey(self):
+        """Start a new send epoch. The peer follows on the next frame.
+        This is a symmetric ratchet: it does not recover from a stolen current key."""
+        if self.closed: raise SPCPStateError('channel closed')
+        if self.send_epoch+1>=1<<32: raise SPCPRekeyRequired('epochs exhausted; start a new handshake')
+        self._send_key=_ratchet(self._send_key,self.session_id,self.generation,self.send_epoch+1,self.send_dir)
+        self.send_epoch+=1;self._next_send=0;self.bytes_sent=0
     def encrypt(self,plaintext:bytes)->bytes:
         if self.closed: raise SPCPStateError('channel closed')
         if len(plaintext)>MAX_PAYLOAD: raise SPCPError('payload too large')
+        if self._next_send and (self._next_send>=self.rekey_after_messages or self.bytes_sent+len(plaintext)>self.rekey_after_bytes):
+            self.rekey()
         if self._next_send>=SOFT_COUNTER or self.bytes_sent+len(plaintext)>=SOFT_BYTES: raise SPCPRekeyRequired('soft rekey threshold reached')
-        counter=self.store.reserve_send(self.peer_id,self.session_id,self.send_dir,self.epoch)
+        counter=self.store.reserve_send(self.peer_id,self.session_id,self.send_dir,self.send_epoch)
         # a rolled-back or swapped database must never rewind the nonce
         if counter!=self._next_send: self.close(); raise SPCPReplay('send counter store mismatch')
         self._next_send+=1
-        aad=_aad(self.session_id,self.generation,self.epoch,self.send_dir,counter,FLAG_DATA,len(plaintext))
-        sealed=ChaCha20Poly1305(self._send_key).encrypt(_nonce(self.epoch,counter),plaintext,aad);self.bytes_sent+=len(plaintext)
-        return SecureFrame(VERSION,FLAG_DATA,self.send_dir,self.epoch,counter,len(plaintext),sealed[:-16],sealed[-16:]).encode()
+        aad=_aad(self.session_id,self.generation,self.send_epoch,self.send_dir,counter,FLAG_DATA,len(plaintext))
+        sealed=ChaCha20Poly1305(self._send_key).encrypt(_nonce(self.send_epoch,counter),plaintext,aad);self.bytes_sent+=len(plaintext)
+        return SecureFrame(VERSION,FLAG_DATA,self.send_dir,self.send_epoch,counter,len(plaintext),sealed[:-16],sealed[-16:]).encode()
     def decrypt(self,encoded:bytes)->bytes:
         if self.closed: raise SPCPStateError('channel closed')
         f=SecureFrame.decode(encoded)
-        if f.direction!=self.recv_dir or f.epoch!=self.epoch: raise SPCPAuthenticationError('direction or epoch mismatch')
+        # frames are strictly ordered, so only the current epoch or the start of the next is possible
+        advancing=f.epoch==self.recv_epoch+1
+        if f.direction!=self.recv_dir or (f.epoch!=self.recv_epoch and not advancing):
+            raise SPCPAuthenticationError('direction or epoch mismatch')
+        key=self._recv_key; expected=self._next_recv
+        if advancing:
+            key=_ratchet(key,self.session_id,self.generation,f.epoch,self.recv_dir); expected=0
         aad=_aad(self.session_id,self.generation,f.epoch,f.direction,f.counter,f.flags,f.payload_len)
-        if f.counter!=self._next_recv: raise SPCPReplay('duplicate, skipped, or rolled-back frame counter')
-        try: plaintext=ChaCha20Poly1305(self._recv_key).decrypt(_nonce(f.epoch,f.counter),f.ciphertext+f.tag,aad)
+        if f.counter!=expected: raise SPCPReplay('duplicate, skipped, or rolled-back frame counter')
+        try: plaintext=ChaCha20Poly1305(key).decrypt(_nonce(f.epoch,f.counter),f.ciphertext+f.tag,aad)
         except InvalidTag as e: raise SPCPAuthenticationError('AEAD authentication failed') from e
-        self.store.accept_receive(self.peer_id,self.session_id,self.recv_dir,self.epoch,f.counter)
-        self._next_recv+=1
+        self.store.accept_receive(self.peer_id,self.session_id,self.recv_dir,f.epoch,f.counter)
+        # commit the new epoch only after its first frame has authenticated
+        self._recv_key=key; self.recv_epoch=f.epoch; self._next_recv=expected+1
         return plaintext

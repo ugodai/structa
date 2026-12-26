@@ -1632,3 +1632,12 @@ minimal integers, and canonical re-encoding. It enables independent
 implementations to consume the state format, but a cross-language consensus
 claim still requires independently authored implementations and conformance
 vectors.
+
+## Unreleased — transfer limits, rekey and handshake admission
+
+Fix: a chunked send larger than the transport queue closed the link; it now pauses
+(`send` returns `False`, continue with `flush`). Receivers bound message size
+(default 64 MiB, `TransferTooLarge`), and the bundle default drops from 4 GiB to
+64 MiB (`QuotientPolicy.max_bytes`). Adds SPCP rekey epochs, `HandshakeGuard`
+with cookies and rate limits, decoder fuzz tests, `SECURITY.md` and a threat model.
+This is not an external audit.

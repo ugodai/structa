@@ -151,7 +151,8 @@ from .evidence.gossip import (
     verify_announcement,
 )
 from .evidence.gossip_codec import decode_gossip_batch, encode_gossip_batch
-from .evidence.link import LinkInitiator, LinkResponder, SecureLink
+from .evidence.guard import CookieRequired, HandshakeGuard, HandshakeRefused
+from .evidence.link import LinkInitiator, LinkResponder, SecureLink, TransferTooLarge
 from .evidence.quotient_claim import (
     QuotientClaim,
     QuotientPolicy,

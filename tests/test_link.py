@@ -137,10 +137,10 @@ def test_plaintext_frame_rejected(links):
     inbox._inbox.append(encode_frame(Frame(MessageKind.GOSSIP, b'x')))
     with pytest.raises(FrameError): bob.receive()
 
-def test_send_failure_closes_link(links):
+def test_transport_failure_closes_link(links):
     alice, *_ = links
-    alice.send(MessageKind.ACK, b''); alice.send(MessageKind.ACK, b'')
-    with pytest.raises(BackpressureExceeded): alice.send(MessageKind.ACK, b'')
+    alice.transport.close()
+    with pytest.raises(TransportClosed): alice.send(MessageKind.ACK, b'')
     with pytest.raises(SPCPStateError): alice.send(MessageKind.ACK, b'')
 
 def test_codec_is_strict():

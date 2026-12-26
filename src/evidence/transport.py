@@ -15,6 +15,8 @@ MAGIC = b'STRUCTAN'
 PROTOCOL_VERSION = 1
 HEADER_SIZE = len(MAGIC) + 8
 DEFAULT_MAX_FRAME_SIZE = 1 << 20
+# largest application message a receiver accepts unless told otherwise
+DEFAULT_MAX_MESSAGE_SIZE = 64 << 20
 
 class MessageKind(IntEnum):
     GOSSIP = 1
@@ -26,6 +28,8 @@ class MessageKind(IntEnum):
     FINAL = 7
     SECURE = 8
     CHUNK = 9
+    COOKIE = 10
+    HELLO_COOKIE = 11
     RAFT = 10
 
 class TransportError(Exception): pass

@@ -42,9 +42,11 @@ from .quotient_claim import (
     quotient_claim_digest,
     quotient_policy_hash,
 )
+from .transport import DEFAULT_MAX_MESSAGE_SIZE
 
 MAGIC = b'STRUCTA-EVIDENCE-BUNDLE\0\x03'
-MAX_BUNDLE_SIZE = (1 << 32) - 1  # chunkable SecureLink messages; length is 32-bit bounded
+# default limit; a receiver sets its own with QuotientPolicy.max_bytes
+MAX_BUNDLE_SIZE = DEFAULT_MAX_MESSAGE_SIZE
 
 @dataclass(frozen=True, slots=True)
 class BundleVerification:
@@ -66,7 +68,9 @@ class BundleVerification:
     @property
     def status(self) -> str:
         if self.valid: return 'VALID'
-        return BUDGET_EXCEEDED if self.budget and self.structure_valid else 'INVALID'
+        # an oversized bundle is refused unread, so its structure is unknown, not wrong
+        unread = self.budget is not None and self.budget.limit == 'max_bytes'
+        return BUDGET_EXCEEDED if self.budget and (self.structure_valid or unread) else 'INVALID'
 
     @property
     def valid(self) -> bool:
@@ -106,7 +110,7 @@ def bundle_dag_root(store, snapshot: GraphSnapshot) -> bytes:
 
 def build_evidence_bundle(store, snapshot: GraphSnapshot, manifest: IntegrityManifest,
                           signed: cp.SignedAnchorCheckpoint, receipts: tuple[GraphReceipt, ...],
-                          claim: QuotientClaim) -> bytes:
+                          claim: QuotientClaim, max_bytes: int = MAX_BUNDLE_SIZE) -> bytes:
     """store: a DagStore holding every referenced node and its ancestors."""
     if signed.checkpoint.context is None: raise ValueError('checkpoint has no context')
     digests = sorted(_closure(_labels(snapshot), store.parents_of))
@@ -114,7 +118,7 @@ def build_evidence_bundle(store, snapshot: GraphSnapshot, manifest: IntegrityMan
         cp.encode_signed_anchor_checkpoint(signed), encode_quotient_claim(claim),
         [raw for _, raw in sorted({(r.witness_id, encode_graph_receipt(r)) for r in receipts})],
         [store.get_encoded(d) for d in digests])
-    if len(data) > MAX_BUNDLE_SIZE: raise ValueError('bundle exceeds the protocol size limit')
+    if len(data) > max_bytes: raise ValueError(f'bundle of {len(data)} bytes exceeds {max_bytes}')
     return data
 
 def _split(data: bytes):
@@ -158,6 +162,10 @@ def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
     """With `challenges`, an accepted bundle uses up its nonce and cannot be accepted again."""
     policy_hash = quotient_policy_hash(policy)
     errors, admissible, coverage, invalid, stopped = [], None, None, 0, None
+    if policy.max_bytes is not None and isinstance(data, bytes) and len(data) > policy.max_bytes:
+        stop = StopPoint('max_bytes', 'input', len(data), len(data), policy.max_bytes)
+        return BundleVerification(False, None, None, (str(BudgetExceeded(stop)),),
+                                  policy.causal_contract, budget=stop)
     structure = False
     try:
         raw_snapshot, raw_manifest, raw_checkpoint, raw_claim, raw_receipts, raw_nodes = _split(data)

@@ -13,6 +13,7 @@ from typing import Callable, Mapping
 from ..dag.encoding import CanonicalEncodingError, u
 from ..quotient.budget import Budget, Meter
 from ..quotient.minimal_quotient import CausalContract, decide_minimal_quotient
+from .transport import DEFAULT_MAX_MESSAGE_SIZE
 
 DEFAULT_BUDGET = Budget()
 
@@ -37,6 +38,7 @@ class QuotientPolicy:
     max_nodes: int | None = DEFAULT_BUDGET.max_nodes
     max_tables: int | None = DEFAULT_BUDGET.max_tables
     max_steps: int | None = DEFAULT_BUDGET.max_steps
+    max_bytes: int | None = DEFAULT_MAX_MESSAGE_SIZE
     # names and versions `observe`, whose code cannot be hashed
     policy_id: str = ''
 

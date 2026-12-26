@@ -117,3 +117,22 @@ Once all chunks arrive, the receiver returns exactly `(original_kind, payload)`.
 Every chunk is authenticated and sequence-checked by SPCP, whose transport
 profile requires strictly ordered delivery. A malformed or inconsistent chunk
 is rejected and does not produce an application message.
+
+## SPCP rekey, admission and message limits
+
+**Rekey.** Each direction has its own epoch. The next key is
+`HKDF-Expand(key, "StructA-KDF-v2:rekey" || session id || generation || epoch ||
+direction)` and counters restart at 0. A sender advances after 2^20 frames or
+1 GiB, or on `rekey()`. A receiver accepts the current epoch, or the next one at
+counter 0, and switches only after that frame authenticates. A peer without this
+change rejects epoch 1.
+
+**Admission.** A guarded responder answers `HELLO` with `COOKIE =
+time(f64) || HMAC(secret, domain || time || source || H(hello))`; the initiator
+returns `HELLO_COOKIE = cookie || hello`. Cookie, per-source and overall rate
+limits and a bounded pending table are checked before public-key work.
+
+**Limits.** A receiver refuses a message, or the total announced by incomplete
+transfers, above `max_message_bytes` (default 64 MiB) on the first chunk, and
+closes the link. A sender pauses on a full transport: `send` returns `False` until
+`flush` completes. Bundles are limited by `QuotientPolicy.max_bytes`.

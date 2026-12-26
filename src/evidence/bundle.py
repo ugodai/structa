@@ -14,6 +14,7 @@ from ..dag.encoding import CanonicalEncodingError, u
 from ..dag.nodes import digest
 from ..dag.verify import validate_node_encoding
 from ..quotient.relations import is_acyclic
+from ..quotient.budget import BUDGET_EXCEEDED, BudgetExceeded, StopPoint
 from .challenge import BundleExpectation, ChallengeStore
 from ..witness.graph_integrity import (GraphSnapshot, IntegrityManifest, encode_graph_snapshot,
     decode_graph_snapshot, encode_integrity_manifest, decode_integrity_manifest, verify_graph_snapshot)
@@ -40,6 +41,12 @@ class BundleVerification:
     nodes: tuple[bytes, ...] = ()
     snapshot: GraphSnapshot | None = None
     checkpoint: cp.AnchorCheckpoint | None = None
+    budget: StopPoint | None = None         # set when the replay ran out of budget
+
+    @property
+    def status(self) -> str:
+        if self.valid: return 'VALID'
+        return BUDGET_EXCEEDED if self.budget and self.structure_valid else 'INVALID'
 
     @property
     def valid(self) -> bool:
@@ -130,7 +137,7 @@ def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
                            challenges: ChallengeStore | None = None) -> BundleVerification:
     """With `challenges`, an accepted bundle uses up its nonce and cannot be accepted again."""
     policy_hash = quotient_policy_hash(policy)
-    errors, admissible, coverage, invalid = [], None, None, 0
+    errors, admissible, coverage, invalid, stopped = [], None, None, 0, None
     structure = False
     try:
         raw_snapshot, raw_manifest, raw_checkpoint, raw_claim, raw_receipts, raw_nodes = _split(data)
@@ -181,9 +188,12 @@ def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
             coverage, counts, unlisted = found.covered, found.counts, found.unlisted
             errors += found.errors
             if found.tables is not None:
-                problems = check_quotient_claim(claim, snapshot, labels, nodes, parents, found.tables, policy)
-                admissible = not problems
-                errors += problems
+                try:
+                    problems = check_quotient_claim(claim, snapshot, labels, nodes, parents, found.tables, policy)
+                    admissible = not problems
+                    errors += problems
+                except BudgetExceeded as e:
+                    stopped = e.stop; errors.append(str(e))      # admissible stays unknown
     except KeyError:
         return BundleVerification(False, admissible, coverage, (*errors, 'referenced node missing from bundle'))
     except (ValueError, TypeError, IndexError, OverflowError, RecursionError) as e:
@@ -194,4 +204,5 @@ def verify_evidence_bundle(data: bytes, anchor_trust: cp.AnchorTrustStore,
         errors.append('context: challenge unknown or already used')
     return BundleVerification(structure, admissible, coverage, tuple(errors), policy.causal_contract,
         counts, unlisted, invalid,
-        *((tuple(raw_nodes), snapshot, c) if valid else ()))
+        *((tuple(raw_nodes), snapshot, c) if valid else ((), None, None)),
+        stopped)

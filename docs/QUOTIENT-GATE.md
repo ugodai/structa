@@ -39,9 +39,11 @@ governance, witness receipts, secure transfer, recovery, replayable evidence.
 StructA's `θ` is the **finest** congruence containing the given equivalences: it
 merges only what it is forced to. quotient-gate also shows that its depth
 projection cannot be made **coarser** without changing a threshold decision
-(`threshold_separates`). These are opposite bounds. StructA does not compute the
-coarsest behaviourally sound quotient, so "minimal quotient" means minimal merging,
-not the smallest number of classes.
+(`threshold_separates`). These are opposite bounds. Under the strict contract,
+`coarsest_strict_partition` computes the other end for a finite model: the
+coarsest quotient preserving the query fields, operations and causal twins. It
+says nothing about gate decisions unless they are encoded as query fields, and
+"minimal quotient" in StructA still means minimal merging.
 
 ## Bridge experiment
 
@@ -62,7 +64,6 @@ space is not closed. This checks one step, not arbitrary expression trees.
 1. A typed adapter that turns gate transitions into StructA evidence, so a
    decision can be replayed by a receiver.
 2. Machine-check T1–T3 of `MATH.md` in Lean, as quotient-gate does for its scheme.
-3. Coarsest-congruence computation (partition refinement), to complement `θ`.
 
 ## Licensing
 

@@ -114,6 +114,18 @@ python -m pytest -q
 
 See [CHANGELOG.md](CHANGELOG.md) for the scope and trust boundaries of each component.
 
+## Command line
+
+```bash
+structa check model.json --contract strict --compute-coarsest
+```
+
+The model is a JSON object with `carrier`, `partitions` (name to blocks), `tables`
+(name to `[a, b, result]` rows), `observations`, `query_fields`, `edges` and an
+optional `candidate` partition. The report gives the forced classes, the coarsest
+strict quotient and where the candidate merges beyond either. Exit code: 0
+admissible, 1 inadmissible, 2 bad input, 3 `BUDGET_EXCEEDED`.
+
 ## License
 
 [NFRF License, version 0.1](LICENSE), the same as the parent project

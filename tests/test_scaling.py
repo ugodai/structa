@@ -34,4 +34,4 @@ def test_long_chain_reachability_needs_no_recursion():
 
 def test_receiver_bounds_are_configurable():
     from structa import QuotientPolicy
-    assert QuotientPolicy(lambda b: {}, (), max_carrier=10).max_carrier == 10
+    assert QuotientPolicy(lambda b: {}, (), max_nodes=10).max_nodes == 10

@@ -11,6 +11,9 @@ license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["cryptography>=42"]
 
+[project.scripts]
+structa = "structa.cli:main"
+
 [project.optional-dependencies]
 test = ["pytest>=8", "hypothesis>=6.100"]
 

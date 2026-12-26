@@ -56,3 +56,7 @@ from .quotient.minimal_quotient import CausalContract
 from .quotient.partition import InvalidPartition, validate_partition, same_partition
 from .anchoring.context import CheckpointContext, encode_context, dag_root
 from .evidence.challenge import BundleExpectation, ChallengeStore
+from .quotient.budget import Budget, BudgetExceeded, Meter, StopPoint, BUDGET_EXCEEDED
+from .quotient.closure import CongruenceClosure
+from .quotient.coarsest import coarsest_strict_partition
+from .quotient.check import check_model

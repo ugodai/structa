@@ -1558,3 +1558,11 @@ hash. `verify_evidence_bundle` now requires a policy and an expected context, an
 reports `structure_valid`, `admissible` and `policy_coverage`. A required
 operation with no node is no longer silently accepted. Adds `ChallengeStore`.
 Specification: `docs/PROTOCOL.md`.
+
+## Unreleased — coarsest quotient, budgets and command line
+
+The closure is now incremental, with left and right argument use lists, and
+`IncrementalMGQ` uses it (it still audits each revision in full). Adds
+`coarsest_strict_partition` (theta*), `check_model` and `structa check`. Breaking:
+`QuotientPolicy.max_carrier` is now `max_nodes`; `max_steps` is new; exceeding a
+budget is reported as `BUDGET_EXCEEDED` with a stop point.

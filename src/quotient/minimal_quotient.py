@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Hashable, Iterable, Mapping
+from .budget import Meter
 from .gate import audit_partial_operation, audit_provenance_quotient
 from .relations import (congruence_closure, merged_pairs, operation_violations,
     reachability_violations, is_acyclic, _successors, _components)
@@ -107,16 +108,22 @@ def audit_minimal_quotient(
 
 
 def decide_minimal_quotient(carrier, local_partitions, operation_tables, observations,
-                            query_fields, causal_edges, causal_contract=CausalContract.STRICT):
+                            query_fields, causal_edges, causal_contract=CausalContract.STRICT,
+                            meter=None):
     """(classes, feasible) without the report's merge lists, which are quadratic
-    in class size. Use this when only the verdict is needed."""
+    in class size. Use this when only the verdict is needed. A Meter bounds the
+    work and raises BudgetExceeded instead of answering."""
+    meter=meter or Meter()
+    meter.size(len(tuple(carrier)), len(operation_tables))
     contract=CausalContract(causal_contract); xs=tuple(carrier)
     seeds=[]
     for part in local_partitions.values():
         first={}
         for x,label in part.items(): seeds.append((first.setdefault(label,x),x))
-    classes=congruence_closure(xs,seeds,tuple(operation_tables.values()))
+    classes=congruence_closure(xs,seeds,tuple(operation_tables.values()),meter)
     edges=set(causal_edges)
+    meter.charge('check: operations', sum(map(len,operation_tables.values())))
+    meter.charge('check: queries and causality', len(xs)+len(edges))
     ok=all(not any(operation_violations(xs,classes,t)) for t in operation_tables.values())
     p=audit_provenance_quotient(xs,classes,observations,query_fields,edges)
     if contract is CausalContract.STRICT:

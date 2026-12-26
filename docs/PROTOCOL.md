@@ -69,3 +69,15 @@ returned only then.
 
 Coverage cannot show that the sender included every operation that happened.
 `unlisted_operations` names codes present that the policy does not require.
+
+## 5. Replay budget
+
+`QuotientPolicy` carries `max_nodes`, `max_tables` and `max_steps` (`None` means
+unlimited). Budgets are not part of `policy_hash`: they limit the receiver's work,
+not what is accepted. When one is exceeded, `status` is `BUDGET_EXCEEDED`,
+`admissible` is `None`, the challenge is not consumed, and `budget` holds the stop
+point: `limit`, `phase`, `used`, `needed`, `allowed`. The stop point is
+reproducible for the same input. There is no resume: retry with a larger budget.
+
+The budget covers the quotient replay. Decoding, hashing and signature checks are
+bounded by the bundle size instead. `status` is otherwise `VALID` or `INVALID`.

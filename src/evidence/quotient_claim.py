@@ -10,11 +10,11 @@ from dataclasses import dataclass
 from typing import Callable, Mapping
 from ..dag.encoding import CanonicalEncodingError, u
 from ..quotient.minimal_quotient import CausalContract, decide_minimal_quotient
+from ..quotient.budget import Budget, Meter
+
+DEFAULT_BUDGET = Budget()
 
 MAGIC = b'STRUCTA-QUOTIENT-CLAIM\0\x02'
-# default replay bounds; a receiver may set its own in QuotientPolicy
-MAX_CARRIER = 20_000
-MAX_TABLES = 64
 
 @dataclass(frozen=True, slots=True)
 class QuotientClaim:
@@ -31,8 +31,10 @@ class QuotientPolicy:
     # operation codes the merge must respect; tables come from the bundled DAG, not the sender
     operations: tuple[str, ...] = ()
     causal_contract: CausalContract = CausalContract.STRICT
-    max_carrier: int = MAX_CARRIER
-    max_tables: int = MAX_TABLES
+    # replay budget; exceeding it is BUDGET_EXCEEDED, never a verdict
+    max_nodes: int | None = DEFAULT_BUDGET.max_nodes
+    max_tables: int | None = DEFAULT_BUDGET.max_tables
+    max_steps: int | None = DEFAULT_BUDGET.max_steps
     # names and versions `observe`, whose code cannot be hashed
     policy_id: str = ''
 
@@ -103,13 +105,15 @@ def quotient_policy_hash(policy: QuotientPolicy) -> bytes:
     out.append(_name(policy.causal_contract.value))
     return hashlib.sha256(b''.join(out)).digest()
 
-def _causal_edges(labels, parents):
+def _causal_edges(labels, parents, meter=None):
     """Label -> label edges joined by a DAG path with no other label in between."""
     edges = set()
-    for child in labels:
+    meter = meter or Meter()
+    for child in sorted(labels):          # fixed order: the stop point is reproducible
         seen, pending = set(), list(parents[child])
         while pending:
             d = pending.pop()
+            meter.charge('causal edges from DAG')
             if d in seen: continue
             seen.add(d)
             if d in labels: edges.add((d.hex(), child.hex()))
@@ -158,10 +162,12 @@ def check_quotient_claim(claim: QuotientClaim, snapshot, labels: set[bytes], nod
                          parents: dict[bytes, tuple], required_tables: dict,
                          policy: QuotientPolicy) -> tuple[str, ...]:
     """Admissibility only. Return errors; empty means the graph's merges are the
-    least closure of the claim and required tables, and admissible."""
+    least closure of the claim and required tables, and admissible.
+    Raises BudgetExceeded if the policy's limits do not allow an answer."""
     names = {name for name, _ in claim.operation_tables} | set(required_tables)
-    if len(labels) > policy.max_carrier or len(names) > policy.max_tables:
-        return ('quotient claim too large to replay',)
+    meter = Meter(Budget(policy.max_nodes, policy.max_tables, policy.max_steps))
+    meter.size(len(labels), len(names))
+    meter.charge('observe nodes', len(labels))
     carrier = tuple(sorted(d.hex() for d in labels))
     observations = {x: dict(policy.observe(nodes[bytes.fromhex(x)])) for x in carrier}
     if any(f not in o for o in observations.values() for f in policy.query_fields):
@@ -172,8 +178,8 @@ def check_quotient_claim(claim: QuotientClaim, snapshot, labels: set[bytes], nod
               for name, rows in claim.operation_tables}
     tables.update(required_tables)
     labelled, feasible = decide_minimal_quotient(carrier, partitions, tables, observations,
-                                    policy.query_fields, _causal_edges(labels, parents),
-                                    policy.causal_contract)
+                                    policy.query_fields, _causal_edges(labels, parents, meter),
+                                    policy.causal_contract, meter)
     if not feasible: return ('quotient is not admissible under receiver policy',)
     classes = {}
     for element, label in labelled.items(): classes.setdefault(label, set()).add(element)

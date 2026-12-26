@@ -6,6 +6,8 @@ one per failing group, because the full lists grow as the fourth power.
 """
 from __future__ import annotations
 from itertools import islice, product
+from .budget import Meter
+from .closure import CongruenceClosure
 
 EXHAUSTIVE_CARRIER = 64
 MAX_WITNESSES = 100
@@ -150,34 +152,14 @@ def reachability_violations(xs, classes, edges, message) -> tuple:
                      for b, b2 in product(xs, xs) if classes[b] == classes[b2] and has(a, b) != has(a2, b2))
     return tuple(failures[:MAX_WITNESSES])
 
-def congruence_closure(xs, seeds, tables) -> dict:
-    """Least equivalence containing the seed pairs and closed under results.
-    Worklist congruence closure: each table row is rehashed only when the
-    smaller of two merged classes contains one of its arguments."""
-    parent = {x: x for x in xs}; size = dict.fromkeys(xs, 1)
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]; x = parent[x]
-        return x
-    rows = [(i, a, b, r) for i, table in enumerate(tables) for (a, b), r in table.items() if r is not None]
-    uses, signature, pending = {}, {}, list(seeds)
-    def insert(row):
-        i, a, b, r = rows[row]
-        other = signature.setdefault((i, find(a), find(b)), r)
-        if find(other) != find(r): pending.append((other, r))
-    for row, (_, a, b, _) in enumerate(rows):
-        uses.setdefault(a, []).append(row)
-        if b != a: uses.setdefault(b, []).append(row)
-        insert(row)
-    while pending:
-        a, b = pending.pop()
-        a, b = find(a), find(b)
-        if a == b: continue
-        if size[a] < size[b]: a, b = b, a
-        parent[b] = a; size[a] += size[b]
-        moved = uses.pop(b, [])
-        uses.setdefault(a, []).extend(moved)
-        for row in moved: insert(row)
-    labels, classes = {}, {}
-    for x in xs: classes[x] = labels.setdefault(find(x), len(labels))
-    return classes
+def congruence_closure(xs, seeds, tables, meter=None) -> dict:
+    """Least equivalence containing the seed pairs and closed under results."""
+    engine = CongruenceClosure()
+    for x in xs: engine.add(x)
+    meter = meter or Meter()
+    for a, b in seeds:
+        meter.charge('closure: seed'); engine.identify(a, b)
+    for index, table in enumerate(tables):
+        for (a, b), r in table.items(): engine.add_row(index, a, b, r)
+    engine.close(meter)
+    return engine.classes(xs)

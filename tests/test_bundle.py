@@ -236,3 +236,15 @@ def test_bundle_survives_a_forged_receipt_copy(case):
     ordered = sorted([*receipts, forged], key=lambda r: (decode_graph_receipt(r).witness_id, r))
     r = case.check(B._encode(*front, ordered, nodes))
     assert r.valid and r.invalid_receipts == 1
+
+@pytest.mark.parametrize('limit', [dict(max_steps=3), dict(max_nodes=2), dict(max_tables=0)])
+def test_budget_is_not_a_verdict_and_keeps_the_challenge(tmp_path, limit):
+    used = replace(policy('add'), **limit)
+    case = operation_case(tmp_path, [('r1', 'r2')], used)
+    store = ChallengeStore(tmp_path / 'c.db')
+    store.db.execute('INSERT INTO challenges VALUES(?,?,?)', (NONCE, 'g', 7))
+    r = case.check(challenges=store)
+    assert (r.status, r.structure_valid, r.admissible, r.valid) == ('BUDGET_EXCEEDED', True, None, False)
+    assert r.budget.limit == next(iter(limit)) and not r.nodes
+    assert case.check(used=policy('add'), challenges=store).status == 'VALID'
+    store.close()

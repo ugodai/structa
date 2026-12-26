@@ -4,11 +4,15 @@ The message kind travels inside the encrypted payload. A link authenticates the
 peer only: signatures on the evidence it carries still need their own checks.
 """
 from __future__ import annotations
+import os
+import struct
 from .spcp import Initiator, Responder, SecureChannel, SPCPError, MAX_PAYLOAD
 from .transport import Frame, FrameError, MessageKind, Transport, encode_frame, decode_frame
 
 MAX_LINK_FRAME = MAX_PAYLOAD + 256
 APPLICATION_KINDS = (MessageKind.GOSSIP, MessageKind.SNAPSHOT, MessageKind.DELTA, MessageKind.ACK)
+CHUNK_HEADER = struct.Struct('!16sBIIQ')
+MAX_CHUNK_PAYLOAD = MAX_PAYLOAD - 1 - CHUNK_HEADER.size
 
 def _send(transport, kind, payload):
     transport.send(encode_frame(Frame(kind, payload), MAX_LINK_FRAME))
@@ -21,19 +25,77 @@ def _receive(transport, kind):
 class SecureLink:
     def __init__(self, transport: Transport, channel: SecureChannel):
         self.transport = transport; self.channel = channel
+        self._incoming_chunks: dict[bytes, tuple[MessageKind, int, int, list[bytes]]] = {}
     @property
     def peer_id(self) -> str: return self.channel.peer_id
     def send(self, kind: MessageKind, payload: bytes) -> None:
         if kind not in APPLICATION_KINDS: raise FrameError('not an application message kind')
-        sealed = self.channel.encrypt(bytes((kind,)) + payload)
-        try: _send(self.transport, MessageKind.SECURE, sealed)
+        if not isinstance(payload, bytes): raise FrameError('payload must be bytes')
+        message = bytes((kind,)) + payload
+        if len(message) <= MAX_PAYLOAD:
+            self._send_sealed(message)
+            return
+
+        transfer_id = os.urandom(16)
+        count = (len(payload) + MAX_CHUNK_PAYLOAD - 1) // MAX_CHUNK_PAYLOAD
+        for index in range(count):
+            start = index * MAX_CHUNK_PAYLOAD
+            chunk = payload[start:start + MAX_CHUNK_PAYLOAD]
+            header = CHUNK_HEADER.pack(transfer_id, int(kind), index, count, len(payload))
+            self._send_sealed(bytes((MessageKind.CHUNK,)) + header + chunk)
+
+    def _send_sealed(self, plaintext: bytes) -> None:
+        try:
+            sealed = self.channel.encrypt(plaintext)
+            _send(self.transport, MessageKind.SECURE, sealed)
         except Exception:
-            # the counter is spent and SPCP requires strict order: the link cannot continue
+            # A reserved send counter or partial transfer cannot be replayed. The link
+            # must be closed rather than permitting the sequence to continue.
             self.close(); raise
     def receive(self) -> tuple[MessageKind, bytes]:
-        plaintext = self.channel.decrypt(_receive(self.transport, MessageKind.SECURE))
-        if not plaintext or plaintext[0] not in APPLICATION_KINDS: raise SPCPError('invalid inner message kind')
-        return MessageKind(plaintext[0]), plaintext[1:]
+        while True:
+            plaintext = self.channel.decrypt(_receive(self.transport, MessageKind.SECURE))
+            if not plaintext: raise SPCPError('invalid inner message kind')
+            kind = plaintext[0]
+            if kind in APPLICATION_KINDS:
+                return MessageKind(kind), plaintext[1:]
+            if kind != MessageKind.CHUNK:
+                raise SPCPError('invalid inner message kind')
+
+            body = plaintext[1:]
+            if len(body) < CHUNK_HEADER.size:
+                raise SPCPError('truncated chunk header')
+            transfer_id, original, index, count, total = CHUNK_HEADER.unpack(body[:CHUNK_HEADER.size])
+            chunk = body[CHUNK_HEADER.size:]
+            try:
+                original_kind = MessageKind(original)
+            except ValueError as exc:
+                raise SPCPError('invalid chunked message kind') from exc
+            if original_kind not in APPLICATION_KINDS:
+                raise SPCPError('invalid chunked message kind')
+            if count < 1 or index >= count or total > 0xffffffff:
+                raise SPCPError('invalid chunk metadata')
+            if len(chunk) > MAX_CHUNK_PAYLOAD:
+                raise SPCPError('chunk exceeds configured maximum')
+
+            in_flight = self._incoming_chunks.get(transfer_id)
+            if in_flight is None:
+                in_flight = (original_kind, count, total, [b'' for _ in range(count)])
+                self._incoming_chunks[transfer_id] = in_flight
+            kind_value, expected_count, expected_total, parts = in_flight
+            if kind_value != original_kind or expected_count != count or expected_total != total:
+                raise SPCPError('inconsistent chunk metadata')
+            if parts[index]:
+                raise SPCPError('duplicate chunk')
+            parts[index] = chunk
+
+            if any(not part for part in parts):
+                continue
+            payload = b''.join(parts)
+            del self._incoming_chunks[transfer_id]
+            if len(payload) != total:
+                raise SPCPError('chunked message length mismatch')
+            return original_kind, payload
     def close(self) -> None:
         self.channel.close(); self.transport.close()
 

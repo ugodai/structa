@@ -36,6 +36,14 @@ def test_gossip_over_secure_link(links):
     bob.send(MessageKind.ACK, b'')
     assert alice.receive() == (MessageKind.ACK, b'')
 
+def test_payload_larger_than_one_mebibyte_is_chunked(links):
+    alice, bob, inbox = links
+    payload = b'x' * ((1 << 20) + 12345)
+    alice.send(MessageKind.SNAPSHOT, payload)
+    assert len(inbox._inbox) > 1
+    assert all(len(frame) <= (1 << 20) + 256 for frame in inbox._inbox)
+    assert bob.receive() == (MessageKind.SNAPSHOT, payload)
+
 def test_tampered_and_replayed_frames_rejected(links):
     alice, bob, inbox = links
     alice.send(MessageKind.GOSSIP, b'x')

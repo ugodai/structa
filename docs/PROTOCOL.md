@@ -81,3 +81,39 @@ reproducible for the same input. There is no resume: retry with a larger budget.
 
 The budget covers the quotient replay. Decoding, hashing and signature checks are
 bounded by the bundle size instead. `status` is otherwise `VALID` or `INVALID`.
+
+## 6. Secure-link chunking
+
+An application message is carried as one encrypted SPCP plaintext only while
+`len(kind) + len(payload) <= 1 MiB`. The kind is one byte. Larger payloads use
+the authenticated `CHUNK` plaintext kind.
+
+The chunk header is, in order:
+
+```text
+16-byte random transfer id
+u8 original application kind
+u32 chunk index
+u32 chunk count
+u64 total payload length
+```
+
+Chunk plaintext is bounded to `MAX_PAYLOAD - 34` bytes. Chunked payloads are
+bounded to 1 GiB, at most 16 transfer assemblies may be incomplete at one link,
+and an incomplete transfer expires after 30 seconds.
+
+The receiver rejects a transfer unless:
+
+- the original kind is one of GOSSIP, SNAPSHOT, DELTA or ACK;
+- `total` is larger than an in-place payload and at most 1 GiB;
+- `count` equals `ceil(total / chunk_payload_limit)` and is at least 2;
+- `index < count`;
+- every chunk has exactly `min(chunk_payload_limit, total - index * limit)` bytes;
+- all chunks for a transfer have consistent kind, count and total;
+- no transfer id, metadata pair or duplicate chunk is replayed while receiving;
+- the transfer remains below the incomplete-transfer limit and timeout.
+
+Once all chunks arrive, the receiver returns exactly `(original_kind, payload)`.
+Every chunk is authenticated and sequence-checked by SPCP, whose transport
+profile requires strictly ordered delivery. A malformed or inconsistent chunk
+is rejected and does not produce an application message.

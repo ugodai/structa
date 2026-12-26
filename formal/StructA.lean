@@ -91,10 +91,14 @@ def QuotientEdge {α : Type} (r edges : Rel α) (x y : α) : Prop :=
 def HasQuotientCycle {α : Type} (r edges : Rel α) : Prop :=
   ∃ x, Reachable (QuotientEdge r edges) x x
 
-inductive CausalContract where
-  | strict
-  | existential
-  deriving DecidableEq
+abbrev CausalContract := Bool
+
+namespace CausalContract
+
+def strict : CausalContract := true
+def existential : CausalContract := false
+
+end CausalContract
 
 def CausalAdmissible {α : Type} (contract : CausalContract)
     (r edges : Rel α) : Prop :=
@@ -169,10 +173,10 @@ theorem T2_completeness_of_rejection {α : Type} {base : Rel α}
     · intro x y hxy
       exact hAdmissible.preservesObservations (hsub hxy)
     · cases contract with
-      | strict =>
+      | true =>
           intro a a' b b' haa hbb
           exact hAdmissible.causal (hsub haa) (hsub hbb)
-      | existential =>
+      | false =>
           intro hcycle
           exact hAdmissible.causal (quotientCycle_mono hsub hcycle)
   · intro hGenerated
